@@ -11,16 +11,23 @@ export function useWhileActive(ref: RefObject<HTMLElement | null>, apply: () => 
   const active = useRef(false)
 
   useEffect(() => {
+    if (!ref.current) return
+    const sync = (isActive: boolean) => {
+      active.current = isActive
+      if (isActive) applyRef.current()
+    }
     const st = ScrollTrigger.create({
       trigger: ref.current,
       start: 'top center',
       end: 'bottom center',
-      onToggle: (self) => {
-        active.current = self.isActive
-        if (self.isActive) applyRef.current()
-      },
+      onToggle: (self) => sync(self.isActive),
+      onRefresh: (self) => sync(self.isActive),
     })
-    return () => st.kill()
+    sync(st.isActive)
+    return () => {
+      active.current = false
+      st.kill()
+    }
   }, [ref])
 
   useEffect(() => {

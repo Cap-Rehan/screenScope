@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import gsap from 'gsap'
 import { useEnv } from '../components/ui'
 import { useWhileActive } from '../lib/hooks'
-import { stage } from '../scene/state'
+import { resetProjection, stage } from '../scene/state'
 
 const QUESTIONS = [
   {
@@ -24,14 +24,7 @@ export default function Takeaway() {
   const section = useRef<HTMLElement>(null)
 
   // Back to the opening screen: same shape, blank light.
-  useWhileActive(
-    section,
-    () => {
-      stage.screenRatio = stage.frameRatio = 1.9
-      stage.beams = 1
-    },
-    [],
-  )
+  useWhileActive(section, resetProjection, [])
 
   const again = () => {
     if (reduced) {

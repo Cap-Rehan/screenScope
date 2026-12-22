@@ -88,6 +88,7 @@ export default function Scale() {
           foot is 1.8 m tall.
         </p>
       </div>
+      <div className="projection-slot" aria-hidden="true" />
       <figure className="panel mt-10 max-w-xl">
         <div className="seg mb-5" role="radiogroup" aria-label="Screen">
           {VENUES.map((v) => (

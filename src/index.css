@@ -126,14 +126,70 @@ strong {
   background: radial-gradient(120% 90% at 0% 50%, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.35) 55%, transparent 80%);
 }
 
+/* Keep the headline and small copy legible over the back rows. */
+[data-shot="hook"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -18svh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.76), rgb(0 0 0 / 0.46) 32%, transparent 55%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.76) 13%, transparent 38%);
+  mask-image: linear-gradient(black calc(100% - 18svh), transparent);
+}
+[data-shot="sound"] {
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.38) 48%, transparent 70%);
+}
+
 .intro {
   position: relative;
   padding: clamp(6rem, 18vh, 11rem) clamp(1rem, 4vw, 4rem) 2rem;
-  max-width: min(100%, 44rem);
+  max-width: min(46%, 44rem);
+}
+[data-shot="hook"] h1,
+[data-shot="hook"] .lede,
+[data-shot="scale"] > *,
+[data-shot="light"] > * {
+  max-width: 45%;
+}
+[data-shot="hook"] h1 {
+  font-size: clamp(3rem, min(9vw, 13svh), 10.5rem);
+}
+[data-shot="light"] > .grid {
+  grid-template-columns: 1fr;
 }
 @media (max-width: 799px), (max-aspect-ratio: 4/5) {
+  :root {
+    --stacked: 1;
+  }
+  .intro,
+  [data-shot="hook"] h1,
+  [data-shot="hook"] .lede,
+  [data-shot="scale"] > *,
+  [data-shot="light"] > * {
+    max-width: 100%;
+  }
+  [data-shot="hook"] h1 {
+    font-size: clamp(2.25rem, min(13vw, 10svh), 5rem);
+  }
+  main[data-webgl="true"] [data-shot="hook"] {
+    padding-block: 42svh 6svh;
+  }
+  [data-shot="hook"]::before {
+    background: linear-gradient(0deg, black 40%, rgb(0 0 0 / 0.72) 58%, transparent 72%);
+  }
   .intro {
-    padding-top: 48svh;
+    padding-top: 46svh;
+  }
+  main[data-webgl="true"] .projection-slot {
+    height: 33svh;
+    margin-top: 6svh;
+  }
+  [data-shot="scale"] > .scrim,
+  [data-shot="light"] > .scrim {
+    background: rgb(0 0 0 / 0.75);
+    box-shadow: 0 0 1.5rem 1rem rgb(0 0 0 / 0.75);
   }
 }
 
@@ -146,19 +202,22 @@ strong {
   top: 0;
   height: 100svh;
   display: grid;
-  grid-template-columns: minmax(18rem, 34%) 1fr;
+  grid-template-columns: minmax(18rem, 34%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 2rem;
   padding: clamp(1.25rem, 3vw, 3rem) clamp(1rem, 4vw, 4rem);
   align-items: center;
 }
 .copy-col {
   align-self: center;
+  max-height: 100%;
+  overflow: auto;
 }
 .slot-caption {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -2.5rem;
+  top: calc(100% + 1rem);
   max-width: 60ch;
   margin-inline: auto;
   text-align: center;
@@ -175,7 +234,7 @@ strong {
 @media (max-width: 799px), (max-aspect-ratio: 4/5) {
   .sticky {
     grid-template-columns: 1fr;
-    grid-template-rows: 40% 1fr;
+    grid-template-rows: 40% minmax(0, 1fr);
     align-items: end;
     gap: 0.5rem;
   }
@@ -187,8 +246,6 @@ strong {
   .copy-col {
     grid-row: 2;
     align-self: start;
-    max-height: 100%;
-    overflow: auto;
     background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.8) 1.5rem);
     padding-top: 1rem;
   }

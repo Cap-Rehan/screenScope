@@ -1,14 +1,9 @@
 import type { Mode, Point } from '../lib/sound'
 
 /**
- * Shared, mutable stage state. HTML sections write to it; the 3D scene reads it every frame.
- * Plain object on purpose: no re-renders, no state library.
+ * HTML chapters update these inputs without re-rendering the React scene.
  */
-export const stage = {
-  /** Scroll position in "sections": 2.4 = 40% of the way from section 2's shot to section 3's. */
-  t: 0,
-  /** Shot names in page order, filled from [data-shot] elements. */
-  shots: [] as string[],
+const settings = {
   screenRatio: 1.9,
   frameRatio: 1.9,
   beams: 1,
@@ -31,7 +26,32 @@ export const stage = {
   reduced: false,
 }
 
-export type Stage = typeof stage
+// A single canvas consumes the chapter controls, including GSAP and audio updates.
+// Wake its demand loop only when an input changes.
+let requestFrame: (() => void) | undefined
+export function subscribeStage(invalidate: () => void) {
+  requestFrame = invalidate
+  return () => {
+    requestFrame = undefined
+  }
+}
+
+export const stage = new Proxy(settings, {
+  set(target, key, value) {
+    if (Reflect.get(target, key) === value) return true
+    const updated = Reflect.set(target, key, value)
+    if (updated) requestFrame?.()
+    return updated
+  },
+})
+
+/** Chapters without a format selector always start with the same projection. */
+export function resetProjection() {
+  stage.screenRatio = stage.frameRatio = 1.9
+  stage.beams = 1
+}
+
+export type Stage = typeof settings
 
 export const SCREEN_W = 20
 export const SCREEN_BOTTOM = 2
@@ -54,18 +74,16 @@ export type Shot = {
 export const FOV = 40
 const tanHalf = Math.tan(((FOV / 2) * Math.PI) / 180)
 
-/** Straight-on shot that fits the screen in the upper part of the viewport, leaving room for controls. */
-function fit(s: Stage, aspect: number): Pick<Shot, 'pos' | 'look'> {
-  const h = screenHeight(s.screenRatio)
-  const fillW = aspect < 0.8 ? 0.92 : 0.62
-  const fillH = aspect < 0.8 ? 0.42 : 0.6
-  const d = Math.max(h / (2 * tanHalf * fillH), SCREEN_W / (2 * tanHalf * aspect * fillW))
-  const visibleH = 2 * d * tanHalf
-  // Desktop: screen sits right of the copy column. Mobile: screen sits in the upper third.
-  const shiftX = aspect < 0.8 ? 0 : -visibleH * aspect * 0.17
-  const shiftY = aspect < 0.8 ? -visibleH * 0.26 : -visibleH * 0.04
-  const y = screenCentreY(s.screenRatio) + shiftY
-  return { pos: [shiftX, y, d], look: [shiftX, y, 0] }
+export type Slot = { x: number; y: number; width: number; height: number }
+export type View = { aspect: number; stacked: boolean; slot?: Slot }
+
+// All bounds are viewport fractions. For Scale include the floor under the screen.
+function fit(s: Stage, aspect: number, box: Slot, floor = false): Pick<Shot, 'pos' | 'look'> {
+  const h = screenHeight(s.screenRatio) + (floor ? SCREEN_BOTTOM : 0)
+  const visibleH = Math.max(h / box.height, SCREEN_W / (aspect * box.width))
+  const x = (0.5 - box.x - box.width / 2) * visibleH * aspect
+  const y = (floor ? 0 : SCREEN_BOTTOM) + h / 2 + (box.y + box.height / 2 - 0.5) * visibleH
+  return { pos: [x, y, visibleH / (2 * tanHalf)], look: [x, y, 0] }
 }
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
@@ -83,7 +101,7 @@ function divePoint(s: Stage): [number, number] {
   return [(DIVE_U - 0.5) * SCREEN_W, screenCentreY(s.screenRatio) + (0.5 - v) * screenHeight(s.screenRatio)]
 }
 
-const SEATS_VIEW: Shot = { pos: [9, 4.6, 31], look: [-2, 5, 0], light: 0.3, image: 1, seats: 1, speakers: 0 }
+const SEATS_VIEW: Shot = { pos: [3, 8.1, 31], look: [0, 6.25, 0], light: 0.82, image: 1, seats: 1, speakers: 0 }
 
 /** From the seats to the screen surface; distance shrinks exponentially so the last metre isn't rushed. */
 function dive(s: Stage, aspect: number): Shot {
@@ -94,42 +112,51 @@ function dive(s: Stage, aspect: number): Shot {
   return {
     pos: [lerp(SEATS_VIEW.pos[0], x, k), lerp(SEATS_VIEW.pos[1], y, k), z],
     look: [lerp(SEATS_VIEW.look[0], x, k), lerp(SEATS_VIEW.look[1], y, k), 0],
-    light: lerp(0.3, 0.85, k),
+    light: lerp(SEATS_VIEW.light, 0.85, k),
     image: 1,
     seats: 1 - k,
     speakers: 0,
   }
 }
 
-const HOOK: Shot = { pos: [0, 9.5, 36], look: [0, 8.5, 0], light: 1, image: 0, seats: 1, speakers: 0 }
-// On wide viewports the opening screen sits right of the headline.
-// On tall phones it sits above the headline, seen from high in the back rows.
-const hook = (aspect: number): Shot =>
-  aspect < 0.8 ? { ...HOOK, pos: [0, 15, 66], look: [0, -1.5, 0] } : { ...HOOK, pos: [-4, 9.5, 36], look: [-9, 8, 0] }
+const topSlot = { x: 0.05, y: 0.045, width: 0.9, height: 0.33 }
+const sideSlot = { x: 0.48, y: 0.13, width: 0.48, height: 0.67 }
 
-export function shotFor(name: string | undefined, s: Stage, aspect: number): Shot {
+// Move back and up together so taller viewports can see over the last row.
+// The screen stays above stacked copy, or to the right of the desktop headline.
+function backRow(aspect: number, stacked: boolean): Pick<Shot, 'pos' | 'look'> {
+  const height = Math.max(27.5, SCREEN_W / (aspect * (stacked ? 0.89 : 0.49)), stacked ? 35 : 0)
+  const distance = height / (2 * tanHalf)
+  const eye = 2 + distance * (stacked ? 0.27 : 0.205)
+  const aim = stacked ? 7.25 - height * 0.33 : 5.75
+  const pan = stacked ? 0 : height * aspect * 0.21
+  return { pos: [stacked ? 0 : -3.5, eye, distance], look: [-pan, aim, 0] }
+}
+
+export function shotFor(name: string | undefined, s: Stage, { aspect, stacked, slot }: View): Shot {
+  const box = stacked ? topSlot : sideSlot
+  const straight = { light: 1, image: 1, seats: 0, speakers: 0 }
   switch (name) {
     case 'frame':
     case 'imax':
-      return { ...fit(s, aspect), light: 1, image: 1, seats: 0, speakers: 0 }
+      return { ...straight, ...fit(s, aspect, slot ?? box) }
     case 'pixels':
       return dive(s, aspect)
     case 'light':
-      return { pos: [0, 7.5, 31], look: [-7, 8, 0], light: 0.15 + 0.85 * s.brightness, image: 1, seats: 1, speakers: 0 }
+      return { ...straight, ...fit(s, aspect, slot ?? box), light: 0.15 + 0.85 * s.brightness }
     case 'colour':
-      return { ...fit(s, aspect), light: s.dimScreen ? 0.12 : 0.9, image: 1, seats: 0, speakers: 0, chart: s.dimScreen ? 0 : 1 }
+      return { ...straight, ...fit(s, aspect, box), light: s.dimScreen ? 0.12 : 0.9, chart: s.dimScreen ? 0 : 1 }
     case 'scale':
-      // At the foot of the screen, beside the person, looking up.
-      return { pos: [9.6, 1.4, 6.5], look: [1, 10, 0], light: aspect < 0.8 ? 0.35 : 1, image: 1, seats: 1, speakers: 0 }
+      return { ...straight, ...fit(s, aspect, slot ?? box, true) }
     case 'sound':
-      return { pos: [0, 66, 22], look: [0, 0, 17], light: 0.4, image: 1, seats: 1, speakers: 1 }
+      return { pos: [0, Math.max(73, 43 / aspect), 22], look: [0, 0, 19], light: 0.4, image: 1, seats: 1, speakers: 1 }
     case 'formats':
-      return { pos: [17, 13, 44], look: [0, 7, 2], light: 0.35, image: 1, seats: 1, speakers: 0 }
-    case 'films':
-      return { ...hook(aspect), light: 0.3, image: 1 }
-    case 'sources':
-      return { ...hook(aspect), light: 0.25 }
+      return { ...straight, ...fit(s, aspect, box), light: 0.35 }
     default:
-      return hook(aspect)
+      return {
+        ...backRow(aspect, stacked), seats: 1, speakers: 0,
+        light: name === 'films' ? 0.3 : name === 'sources' ? 0.25 : 1,
+        image: name === 'films' ? 1 : 0,
+      }
   }
 }

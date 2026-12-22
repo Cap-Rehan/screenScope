@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Ev } from '../components/Ev'
 import { useWhileActive } from '../lib/hooks'
-import { stage } from '../scene/state'
+import { resetProjection, stage } from '../scene/state'
 
 const FL_TO_NITS = 3.426
 const MAX_FL = 35
@@ -20,7 +20,14 @@ export default function Light() {
   const mark = MARKS.find((m) => m.id === id)!
   const X = (fl: number) => `${(fl / MAX_FL) * 100}%`
 
-  useWhileActive(section, () => (stage.brightness = mark.fl / 31), [mark])
+  useWhileActive(
+    section,
+    () => {
+      resetProjection()
+      stage.brightness = mark.fl / 31
+    },
+    [mark],
+  )
 
   return (
     <section ref={section} data-shot="light" className="scene" aria-labelledby="light-title">
@@ -38,6 +45,7 @@ export default function Light() {
         </p>
       </div>
 
+      <div className="projection-slot" aria-hidden="true" />
       <div className="panel mt-10 max-w-5xl">
         <div className="relative h-24" aria-hidden="true">
           <div className="absolute inset-x-0 top-11 h-px bg-ash/50" />

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useWhileActive } from '../lib/hooks'
-import { stage, DIVE_U, DIVE_V } from '../scene/state'
+import { resetProjection, stage, DIVE_U, DIVE_V } from '../scene/state'
 import { Ev } from '../components/Ev'
 import { cutoffFrequency, impliedK, KODAK_MTF, MTF_FREQS, pixelsPerDegree, viewAngleDeg, type Layer } from '../lib/geometry'
 import { Seg, pct, useEnv } from '../components/ui'
@@ -150,7 +150,9 @@ function Dive() {
       start: 'top top',
       end: 'bottom bottom',
       onUpdate: (self) => setP(self.progress),
+      onRefresh: (self) => setP(self.progress),
     })
+    setP(st.progress)
     return () => {
       st.kill()
       stage.dive = 0
@@ -199,14 +201,7 @@ function Dive() {
 export default function Pixels() {
   const section = useRef<HTMLElement>(null)
   // The dive lands on a 1.90 picture, the shape of most IMAX screens.
-  useWhileActive(
-    section,
-    () => {
-      stage.screenRatio = stage.frameRatio = 1.9
-      stage.beams = 1
-    },
-    [],
-  )
+  useWhileActive(section, resetProjection, [])
   const [d, setD] = useState(0.8)
   const p2k = pixelsPerDegree(2048, d)
   const p4k = pixelsPerDegree(4096, d)

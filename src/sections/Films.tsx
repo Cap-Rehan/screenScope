@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Ev } from '../components/Ev'
+import { useWhileActive } from '../lib/hooks'
+import { resetProjection } from '../scene/state'
 
 const VIDEOS = [
   {
@@ -57,8 +59,12 @@ function Video({ id, title, note }: (typeof VIDEOS)[number]) {
 }
 
 export default function Films() {
+  const section = useRef<HTMLElement>(null)
+
+  useWhileActive(section, resetProjection, [])
+
   return (
-    <section data-shot="films" className="scene" aria-labelledby="films-title">
+    <section ref={section} data-shot="films" className="scene" aria-labelledby="films-title">
       <h2 id="films-title" className="display h-section max-w-[14ch]">
         See it in real films.
       </h2>

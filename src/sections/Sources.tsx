@@ -1,5 +1,8 @@
+import { useRef } from 'react'
 import { EvIcon } from '../components/Ev'
 import { KIND_LABEL, SOURCES, type Kind } from '../content/sources'
+import { useWhileActive } from '../lib/hooks'
+import { resetProjection } from '../scene/state'
 
 const UNVERIFIED = [
   'How many screens can show the full 1.43:1 frame. Third-party counts (about 41 film plus about 20 dual-laser) don’t reconcile with the 52 film systems in IMAX’s filing.',
@@ -11,8 +14,12 @@ const UNVERIFIED = [
 ]
 
 export default function Sources() {
+  const section = useRef<HTMLElement>(null)
+
+  useWhileActive(section, resetProjection, [])
+
   return (
-    <section id="sources" data-shot="sources" className="scene bg-black/80" aria-labelledby="sources-title">
+    <section ref={section} id="sources" data-shot="sources" className="scene bg-black/80" aria-labelledby="sources-title">
       <h2 id="sources-title" className="display h-section">
         Sources and caveats
       </h2>

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Ev } from '../components/Ev'
+import { useWhileActive } from '../lib/hooks'
 import { stage } from '../scene/state'
 
 type Row = { name: string; screen?: { ratio: number; beams: number }; cells: ReactNode[] }
@@ -74,8 +75,19 @@ const ROWS: Row[] = [
 ]
 
 export default function Formats() {
+  const section = useRef<HTMLElement>(null)
+  const [selected, setSelected] = useState({ ratio: 1.9, beams: 1 })
+  useWhileActive(
+    section,
+    () => {
+      stage.screenRatio = stage.frameRatio = selected.ratio
+      stage.beams = selected.beams
+    },
+    [selected],
+  )
+
   return (
-    <section data-shot="formats" className="scene" aria-labelledby="formats-title">
+    <section ref={section} data-shot="formats" className="scene" aria-labelledby="formats-title">
       <div className="scrim">
         <h2 id="formats-title" className="display h-section max-w-[16ch]">
           Six systems behind the big names.
@@ -103,8 +115,7 @@ export default function Formats() {
             {ROWS.map((r) => {
               const show = () => {
                 if (!r.screen) return
-                stage.screenRatio = stage.frameRatio = r.screen.ratio
-                stage.beams = r.screen.beams
+                setSelected(r.screen)
               }
               return (
                 <tr key={r.name} onPointerEnter={show} onFocus={show}>

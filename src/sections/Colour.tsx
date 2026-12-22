@@ -3,7 +3,7 @@ import { Ev } from '../components/Ev'
 import { DCI_WHITE, GAMUTS, LOCUS, inGamut, paintLocus, visible, xyToDisplayRGB } from '../lib/colour'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useWhileActive } from '../lib/hooks'
-import { stage } from '../scene/state'
+import { resetProjection, stage } from '../scene/state'
 
 type Key = keyof typeof GAMUTS
 type XY = [number, number]
@@ -55,7 +55,9 @@ function Compare() {
       start: 'top bottom',
       end: 'bottom top',
       onToggle: (self) => (stage.dimScreen = self.isActive),
+      onRefresh: (self) => (stage.dimScreen = self.isActive),
     })
+    stage.dimScreen = st.isActive
     return () => {
       st.kill()
       stage.dimScreen = false
@@ -67,11 +69,14 @@ function Compare() {
       <div className="relative aspect-[1600/1148] overflow-hidden rounded-[4px] bg-black">
         {/* The original keeps its Adobe RGB profile, so the browser shows as much of it as the screen can. */}
         <img
+          loading="lazy"
           src={`${BASE}media/kingfisher-adobergb.jpg`}
           alt="A common kingfisher on a branch, its back feathers a vivid blue and teal."
           className="absolute inset-0 h-full w-full"
         />
         <img
+          loading="lazy"
+          data-colour-texture
           src={`${BASE}media/kingfisher-srgb.jpg`}
           alt=""
           className="absolute inset-0 h-full w-full"
@@ -129,15 +134,8 @@ function Compare() {
 
 export default function Colour() {
   const section = useRef<HTMLElement>(null)
-  // The cinema screen shows the chart here, on a 1.90 screen like most IMAX venues.
-  useWhileActive(
-    section,
-    () => {
-      stage.screenRatio = stage.frameRatio = 1.9
-      stage.beams = 1
-    },
-    [],
-  )
+  // The cinema screen shows the bird here, on a 1.90 screen like most IMAX venues.
+  useWhileActive(section, resetProjection, [])
   const [on, setOn] = useState<Record<Key | 'screen', boolean>>({ rec709: false, p3: true, rec2020: true, screen: true })
   const [probe, setProbe] = useState<XY>(PRESETS[1].xy)
 

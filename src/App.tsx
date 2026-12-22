@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EnvContext } from './components/ui'
 import { hasWebGL, useMasterImage, useReducedMotion } from './lib/hooks'
 import { stage } from './scene/state'
@@ -18,22 +18,60 @@ import Sources from './sections/Sources'
 // three.js loads in its own chunk so the page's text arrives first.
 const Stage = lazy(() => import('./scene/Stage'))
 
+class StageErrorBoundary extends Component<{ onError: () => void; children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false }
+
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+
+  componentDidCatch() {
+    this.props.onError()
+  }
+
+  render() {
+    return this.state.hasError ? null : this.props.children
+  }
+}
+
 export default function App() {
   const reduced = useReducedMotion()
   const still = useMasterImage()
-  const webgl = useMemo(hasWebGL, [])
-  stage.reduced = reduced
+  const hasGL = useMemo(hasWebGL, [])
+  const [stageFailed, setStageFailed] = useState(false)
+  const webgl = hasGL && !stageFailed
+  const stageHostRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!webgl) return
+    const host = stageHostRef.current
+    if (!host) return
+    const onContextLost = (event: Event) => {
+      event.preventDefault()
+      setStageFailed(true)
+    }
+    host.addEventListener('webglcontextlost', onContextLost, true)
+    return () => host.removeEventListener('webglcontextlost', onContextLost, true)
+  }, [webgl])
+
+  useEffect(() => {
+    stage.reduced = reduced
+  }, [reduced])
 
   return (
     <EnvContext value={{ webgl, reduced, still }}>
       {webgl ? (
-        <Suspense fallback={null}>
-          <Stage src={still.src} />
-        </Suspense>
+        <div ref={stageHostRef} aria-hidden="true">
+          <StageErrorBoundary onError={() => setStageFailed(true)}>
+            <Suspense fallback={null}>
+              <Stage src={still.src} />
+            </Suspense>
+          </StageErrorBoundary>
+        </div>
       ) : (
         <div className="no-webgl-glow" aria-hidden="true" />
       )}
-      <main>
+      <main data-webgl={webgl}>
         <Hook />
         <Frame />
         <Imax />

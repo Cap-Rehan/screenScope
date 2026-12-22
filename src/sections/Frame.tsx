@@ -116,20 +116,23 @@ export default function Frame() {
   const screen = manual?.screen ?? current!.screen
   const guides = !!current?.guides
 
-  // Scrolling through the section walks the four steps; touching a control takes over until you scroll to a new step.
+  // Scrolling through the section walks the six steps; touching a control takes over until you scroll to a new step.
   useEffect(() => {
+    const sync = (progress: number) => {
+      const next = Math.min(STEPS.length - 1, Math.floor(progress * STEPS.length))
+      if (next === stepRef.current) return
+      stepRef.current = next
+      setStep(next)
+      setManual(null)
+    }
     const st = ScrollTrigger.create({
       trigger: track.current,
       start: 'top top',
       end: 'bottom bottom',
-      onUpdate: (self) => {
-        const next = Math.min(STEPS.length - 1, Math.floor(self.progress * STEPS.length))
-        if (next === stepRef.current) return
-        stepRef.current = next
-        setStep(next)
-        setManual(null)
-      },
+      onUpdate: (self) => sync(self.progress),
+      onRefresh: (self) => sync(self.progress),
     })
+    sync(st.progress)
     return () => st.kill()
   }, [])
 

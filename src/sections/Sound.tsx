@@ -5,7 +5,7 @@ import { Seg } from '../components/ui'
 import { LISTENER, startEngine, type Engine } from '../lib/audio'
 import { useWhileActive } from '../lib/hooks'
 import { gains, makeSpeakers, nearestGroup, type Group, type Mode, type Point } from '../lib/sound'
-import { stage } from '../scene/state'
+import { resetProjection, stage } from '../scene/state'
 
 const FLY_SECONDS = 7
 /** One lap of the room: past the screen, down the right wall, behind you, up the left. */
@@ -107,6 +107,7 @@ export default function Sound() {
   useWhileActive(
     section,
     () => {
+      resetProjection()
       stage.orb = orb
       stage.soundMode = mode
       stage.speakerCount = count

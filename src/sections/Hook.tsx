@@ -1,12 +1,15 @@
 import { useRef } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
-import { stage } from '../scene/state'
+import { useWhileActive } from '../lib/hooks'
+import { resetProjection, stage } from '../scene/state'
 import { useEnv } from '../components/ui'
 
 export default function Hook() {
   const root = useRef<HTMLElement>(null)
   const { reduced } = useEnv()
+
+  useWhileActive(root, resetProjection, [])
 
   // The page's one orchestrated moment: the projector strikes, then the question appears.
   useGSAP(
