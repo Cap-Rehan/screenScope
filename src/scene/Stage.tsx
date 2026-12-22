@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { fitFrame, MASTER_RATIO } from '../lib/geometry'
+import { seatFov } from './rows'
 import { SoundField } from './SoundField'
 import { FOV, SCREEN_W, boothView, screenCentreY, screenHeight, shotFor, stage, subscribeStage, type Shot } from './state'
 import { Architecture } from './Architecture'
@@ -27,6 +28,7 @@ function lerpShot(a: Shot, b: Shot, k: number): Shot {
     image: l(a.image, b.image),
     seats: l(a.seats, b.seats),
     speakers: l(a.speakers, b.speakers),
+    seated: l(a.seated ?? 0, b.seated ?? 0),
     chart: l(a.chart ?? 0, b.chart ?? 0),
   }
 }
@@ -85,7 +87,7 @@ function fade(group: THREE.Group, amount: number) {
 }
 
 function Theater({ src }: { src: string }) {
-  const camera = useThree((state) => state.camera)
+  const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const setDpr = useThree((state) => state.setDpr)
@@ -103,7 +105,7 @@ function Theater({ src }: { src: string }) {
 
   // Damped values the scene actually renders.
   const live = useRef({
-    first: true, booth: 0, position: new THREE.Vector3(), chart: 0, guides: 0, personScale: 1,
+    first: true, seated: 0, booth: 0, position: new THREE.Vector3(), chart: 0, guides: 0, personScale: 1,
     ratio: stage.screenRatio, frame: stage.frameRatio, beams: stage.beams,
     shot: { light: 1, image: 0, seats: 1, speakers: 0 },
     look: new THREE.Vector3(0, 8.5, 0),
@@ -206,8 +208,18 @@ function Theater({ src }: { src: string }) {
     // GSAP already eases the opening. A second spring would keep the
     // camera drifting after the lamp and shutters have settled.
     const ck = active === 'hook' && t === 0 ? Infinity : 3.2
-    L.position.set(damp(L.position.x, target.pos[0], ck), damp(L.position.y, target.pos[1], ck), damp(L.position.z, target.pos[2], ck))
-    L.look.set(damp(L.look.x, target.look[0], ck), damp(L.look.y, target.look[1], ck), damp(L.look.z, target.look[2], ck))
+    // Widen the lens once on entering the seating demo. Keep it fixed
+    // across rows and shift the horizon above the control strip.
+    const seated = damp(L.seated, target.seated ?? 0, 6)
+    if (seated || L.seated) {
+      L.seated = seated
+      camera.fov = THREE.MathUtils.lerp(FOV, seatFov(aspect), seated)
+      if (seated) camera.setViewOffset(size.width, size.height, 0, size.height * 0.2 * seated, size.width, size.height)
+      else camera.clearViewOffset()
+    }
+    const travel = target.seated === 1 ? 8 : ck
+    L.position.set(damp(L.position.x, target.pos[0], travel), damp(L.position.y, target.pos[1], travel), damp(L.position.z, target.pos[2], travel))
+    L.look.set(damp(L.look.x, target.look[0], travel), damp(L.look.y, target.look[1], travel), damp(L.look.z, target.look[2], travel))
     camera.position.copy(L.position)
     camera.lookAt(L.look)
     // Rotate about the vertical axis. Blending the forward and reverse

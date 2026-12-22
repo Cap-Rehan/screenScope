@@ -527,3 +527,55 @@ input[type='range'] {
     scroll-behavior: auto !important;
   }
 }
+
+/* Leave the upper part of the fixed canvas open for the seat sightline. */
+.seat-demo {
+  min-height: 145svh;
+}
+.seat-view {
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  background: linear-gradient(transparent 50%, rgb(0 0 0 / 0.95) 80%);
+}
+.seat-console {
+  width: min(100%, 74rem);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 6vw;
+  padding: 1rem clamp(1rem, 4vw, 4rem) 5svh;
+}
+.seat-view > svg {
+  max-height: 42svh;
+}
+@media (max-width: 760px) and (min-height: 581px), (max-width: 599px) {
+  .seat-console {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding-bottom: 3svh;
+  }
+  .seat-view {
+    background: linear-gradient(transparent 38%, #000 62%);
+  }
+}
+@media (min-width: 600px) and (max-height: 580px) {
+  .seat-console {
+    padding: 0.5rem 3vw 2svh;
+    gap: 4vw;
+    font-size: 0.875rem;
+  }
+  .seat-view {
+    background: linear-gradient(transparent 46%, #000 68%);
+  }
+}
+@media (max-height: 580px) and (max-width: 599px) {
+  .seat-view {
+    position: relative;
+    padding-top: 55svh;
+  }
+}

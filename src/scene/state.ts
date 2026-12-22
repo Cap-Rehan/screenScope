@@ -1,3 +1,4 @@
+import { seatEye } from './rows'
 import type { Mode, Point } from '../lib/sound'
 
 /**
@@ -18,6 +19,7 @@ const settings = {
   dimScreen: false,
   /** Pixels section fly-in, 0 = seats, 1 = nose against the screen */
   dive: 0,
+  row: 6,
   /** Real-world width of the screen in the scale section, in metres; the scene's screen is always SCREEN_W units. */
   screenMetres: 20,
   orb: { x: 0.5, y: 0.45 } as Point,
@@ -71,6 +73,7 @@ export type Shot = {
   speakers: number
   /** 0..1: the screen shows the colour section's photo instead of the picture */
   chart?: number
+  seated?: number
 }
 
 export const FOV = 40
@@ -167,6 +170,11 @@ export function shotFor(name: string | undefined, s: Stage, { aspect, stacked, s
     case 'frame':
     case 'imax':
       return { ...straight, ...fit(s, aspect, slot ?? box) }
+    case 'seat':
+      return {
+        ...straight, pos: seatEye(s.row), look: [0, screenCentreY(s.screenRatio), 0],
+        light: 0.9, seats: 1, seated: 1,
+      }
     case 'pixels':
       return dive(s, aspect)
     case 'light':

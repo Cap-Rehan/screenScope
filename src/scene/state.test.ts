@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PerspectiveCamera, Vector3 } from 'three'
+import { ROWS, seatFov } from './rows'
 import { seatingLayout, buildBackGeometry } from './Seating'
 import { FOV, SCREEN_BOTTOM, SCREEN_W, screenHeight, boothView, shotFor, stage, type Shot } from './state'
 
@@ -110,4 +111,29 @@ describe('chapter camera moves', () => {
     expect(at(1).pos[1]).toBeGreaterThan(at(0).pos[1])
     expect(at(1).pos.slice(0, 2)).toEqual(at(1).look.slice(0, 2))
   })
+})
+
+it('places the viewer in a real seat with a clear view of the screen across all rows', () => {
+  const { seats } = seatingLayout()
+  for (const aspect of [390 / 844, 1440 / 900, 740 / 390]) {
+    const camera = new PerspectiveCamera(seatFov(aspect), aspect, 0.1, 200)
+    camera.setViewOffset(aspect, 1, 0, 0.2, aspect, 1)
+    let lastWidth = Infinity
+    for (let row = 0; row < ROWS; row++) {
+      const { pos, look } = shotFor('seat', { ...stage, row }, { aspect, stacked: aspect < 1 })
+      expect(seats.some(seat => seat.x === pos[0] && seat.z === pos[2] && seat.y + 1.25 === pos[1])).toBe(true)
+      camera.position.set(...pos)
+      camera.lookAt(...look)
+      camera.updateMatrixWorld()
+      const corners = [-10, 10].flatMap(x => [2, 2 + screenHeight(1.9)].map(y => new Vector3(x, y, 0).project(camera)))
+      for (const point of corners) {
+        expect(Math.abs(point.x)).toBeLessThan(1)
+        expect(point.y).toBeGreaterThan(-0.4)
+        expect(point.y).toBeLessThan(1)
+      }
+      const width = corners[2].x - corners[0].x
+      expect(width).toBeLessThan(lastWidth)
+      lastWidth = width
+    }
+  }
 })

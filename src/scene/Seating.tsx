@@ -3,22 +3,12 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Instances, type Placement } from './Instances'
 
-const ROWS = 14
-const ROW_SPACING = 2
-const ROW_Z0 = 9
-const ROW_RISE = 0.55
+import { ROWS, ROW_SPACING, ROW_RISE, SEAT_PITCH, rowZ, rowY, rowYaw } from './rows'
+
 const HALF_RISE = ROW_RISE / 2
 const RISER_FRONT = 1
 const RISER_HALF_W = 12.3
 const RISER_SEGMENTS = 28
-
-/** Concave arc wrapping gently toward the screen at z = 0. */
-const CURVE_K = -0.012
-const rowZ = (row: number, x: number) => ROW_Z0 + row * ROW_SPACING + CURVE_K * x * x
-const rowY = (row: number) => row * ROW_RISE
-const rowYaw = (x: number) => Math.atan(-2 * CURVE_K * x)
-
-const SEAT_PITCH = 0.78
 const ARM_HALF = SEAT_PITCH / 2
 const CENTER_COUNT = 12
 const SIDE_COUNT = 7

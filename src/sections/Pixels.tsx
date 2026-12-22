@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useWhileActive } from '../lib/hooks'
-import { resetProjection, stage, DIVE_U, DIVE_V } from '../scene/state'
+import { resetProjection, stage, SCREEN_W, DIVE_U, DIVE_V } from '../scene/state'
+import { ROWS, seatEye } from '../scene/rows'
 import { Ev } from '../components/Ev'
 import { cutoffFrequency, impliedK, KODAK_MTF, MTF_FREQS, pixelsPerDegree, viewAngleDeg, type Layer } from '../lib/geometry'
 import { Seg, pct, useEnv } from '../components/ui'
 
 const W = 200 // screen width in SVG units
-const MAX_PPD = 110
+const MAX_PPD = 130
 
 function SeatDiagram({ d }: { d: number }) {
   const sy = 24 + d * W
@@ -202,21 +203,28 @@ export default function Pixels() {
   const section = useRef<HTMLElement>(null)
   // The dive lands on a 1.90 picture, the shape of most IMAX screens.
   useWhileActive(section, resetProjection, [])
-  const [d, setD] = useState(0.8)
+  const { webgl } = useEnv()
+  const [row, setRow] = useState(stage.row)
+  const distance = seatEye(row)[2]
+  const d = distance / SCREEN_W
+  const angle = Math.round(viewAngleDeg(d))
+  const chooseRow = (next: number) => {
+    stage.row = next
+    setRow(next)
+  }
   const p2k = pixelsPerDegree(2048, d)
   const p4k = pixelsPerDegree(4096, d)
   const verdict =
     p2k >= 60
-      ? 'From here even 2K packs more than 60 pixels into each degree.'
+      ? 'Even 2K clears the 60 pixels per degree benchmark here.'
       : p4k >= 60
         ? '2K falls below the 60 mark here; 4K stays above it.'
-        : 'This close, both fall below 60 pixels per degree. Your eye could resolve more than the projector gives.'
+        : 'This close, even 4K falls below 60 pixels per degree.'
 
   return (
     <section ref={section} data-shot="pixels" aria-labelledby="pixels-title">
       <Dive />
-      <div className="scene grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
-      <div className="scrim">
+      <div className="intro scrim">
         <h2 id="pixels-title" className="display h-section max-w-[13ch]">
           Pixels only matter until your eye runs out.
         </h2>
@@ -230,25 +238,44 @@ export default function Pixels() {
           The 20/20 benchmark is about 60 pixels per degree, and a 2025 lab study put the eye&rsquo;s limit nearer 94
           <Ev k="independent" s="acuity" />. That study used displays, not cinemas.
         </p>
+        <p className="body mt-5">
+          Pick a row and compare the view. The screen stays 20 metres wide. As you move back, the same pixels
+          fit into a smaller angle.
+        </p>
       </div>
 
-      <div className="panel">
-        <SeatDiagram d={d} />
-        <label className="control-label mt-4" htmlFor="seat">
-          Seat distance: <span className="figure text-screen">{d.toFixed(2)}</span> screen widths from the screen
-        </label>
-        <input id="seat" type="range" min={0.4} max={2} step={0.05} value={d} onChange={(e) => setD(+e.target.value)} />
-        <div className="mt-5 space-y-3" aria-live="polite">
-          <p className="small">
-            Pixels per degree, averaged across the screen
-            <Ev k="estimate" />. White ticks mark 60 and 94.
-          </p>
-          <Bar label="2K" value={p2k} />
-          <Bar label="4K" value={p4k} />
-          <p className="body mt-2">{verdict}</p>
+      <div data-shot="seat" className="seat-demo">
+        <div className="seat-view">
+          {webgl ? (
+            <div role="img" aria-label={`View from row ${row + 1}. The screen spans ${angle} degrees.`} />
+          ) : <SeatDiagram d={d} />}
+          <div className="seat-console">
+            <div>
+              <label className="flex items-baseline justify-between gap-2" htmlFor="seat">
+                <span className="display h-sub">Row {row + 1} <span className="small">of {ROWS}</span></span>
+                <span className="figure text-sm">{distance.toFixed(0)} m away · {angle}° wide</span>
+              </label>
+              <input id="seat" type="range" min={1} max={ROWS} step={1} value={row + 1}
+                aria-valuetext={`Row ${row + 1}, ${distance.toFixed(0)} metres from the screen`}
+                onChange={(e) => chooseRow(+e.target.value - 1)} />
+              <div className="flex justify-between">
+                {([['Front', 0], ['Middle', 6], ['Back', ROWS - 1]] as const).map(([name, index]) => (
+                  <button key={name} className="chip" type="button" aria-pressed={row === index}
+                    onClick={() => chooseRow(index)}>{name}</button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2" aria-live="polite">
+              <p className="small">Pixels per degree <Ev k="estimate" /> · Ticks at 60 and 94</p>
+              <Bar label="2K" value={p2k} />
+              <Bar label="4K" value={p4k} />
+              <p>{verdict}</p>
+            </div>
+          </div>
         </div>
       </div>
-      <FilmK />
+      <div className="scene grid items-center">
+        <FilmK />
       </div>
     </section>
   )
