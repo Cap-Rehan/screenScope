@@ -9,7 +9,7 @@ type Chapter = { name: string; top: number; slot?: Slot; slotTop?: number }
 // positions, even if the camera is still easing from the last scroll event.
 export function useShots() {
   const invalidate = useThree((state) => state.invalidate)
-  const timeline = useRef({ chapters: [] as Chapter[], t: 0, stacked: false })
+  const timeline = useRef({ chapters: [] as Chapter[], t: 0, closing: 0, stacked: false })
 
   useLayoutEffect(() => {
     const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-shot]'))
@@ -33,7 +33,11 @@ export function useShots() {
           changed = true
         }
       }
-      if (changed || current.t !== t) {
+      // Fade over the last half viewport before the sources enter.
+      const credits = current.chapters.find(ch => ch.name === 'sources')
+      const closing = credits ? Math.max(0, Math.min(1, 1 - 2 * (credits.top - bottom) / window.innerHeight)) : 0
+      if (changed || current.t !== t || current.closing !== closing) {
+        current.closing = closing
         current.t = t
         invalidate()
       }

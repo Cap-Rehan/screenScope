@@ -138,8 +138,37 @@ strong {
     linear-gradient(0deg, rgb(0 0 0 / 0.76) 13%, transparent 38%);
   mask-image: linear-gradient(black calc(100% - 18svh), transparent);
 }
-[data-shot="sound"] {
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.38) 48%, transparent 70%);
+.sound-scene {
+  display: grid;
+  align-content: center;
+  gap: 3rem;
+}
+main[data-webgl="true"] .sound-scene {
+  grid-template-columns: 54% 1fr;
+}
+.sound-controls {
+  grid-column: 1;
+}
+.sound-controls svg {
+  max-height: 44svh;
+}
+@media (max-width: 799px), (max-aspect-ratio: 4/5) {
+  main[data-webgl="true"] .sound-scene {
+    grid-template-columns: 1fr;
+    gap: 44svh;
+    padding-bottom: 5svh;
+  }
+  main[data-webgl="true"] .sound-scene > .scrim {
+    background: rgb(0 0 0 / 0.9);
+  }
+  main[data-webgl="true"] .sound-controls svg {
+    max-height: 28svh;
+  }
+  main[data-webgl="true"] .sound-controls {
+    grid-auto-rows: max-content;
+    max-height: 54svh;
+    overflow: auto;
+  }
 }
 
 .intro {

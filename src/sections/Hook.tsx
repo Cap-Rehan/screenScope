@@ -15,19 +15,20 @@ export default function Hook() {
   useGSAP(
     () => {
       if (reduced) {
-        stage.ignite = 1
+        stage.aperture = stage.ignite = 1
         return
       }
-      stage.ignite = 0
+      stage.aperture = stage.ignite = 0
       gsap
         .timeline({ delay: 0.4 })
         .to(stage, { ignite: 0.35, duration: 0.08 })
         .to(stage, { ignite: 0.05, duration: 0.12 })
         .to(stage, { ignite: 1, duration: 2.2, ease: 'power2.inOut' })
+        .to(stage, { aperture: 1, duration: 2.2, ease: 'power2.inOut' }, '<')
         .from('.hook-line', { opacity: 0, y: 24, duration: 1.1, stagger: 0.18, ease: 'power3.out' }, '-=1.3')
         .from('.hook-after', { opacity: 0, duration: 1 }, '-=0.4')
     },
-    { scope: root, dependencies: [reduced] },
+    { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
   return (

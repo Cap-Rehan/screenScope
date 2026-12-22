@@ -136,6 +136,8 @@ export const SYSTEMS: System[] = [
 export default function Imax() {
   const section = useRef<HTMLElement>(null)
   const [id, setId] = useState('film')
+  const { webgl } = useEnv()
+  const [booth, setBooth] = useState(false)
   const sys = SYSTEMS.find((s) => s.id === id)!
 
   useWhileActive(
@@ -144,8 +146,9 @@ export default function Imax() {
       stage.screenRatio = sys.ratio
       stage.frameRatio = sys.ratio
       stage.beams = sys.beams
+      stage.booth = booth
     },
-    [sys],
+    [sys, booth],
   )
 
   return (
@@ -186,6 +189,11 @@ export default function Imax() {
           <div className="panel mt-5" aria-live="polite">
             <p className="display h-sub">{ratio(sys.ratio)}</p>
             <p className="small mt-1">{sys.beams === 2 ? 'Two projectors' : 'One projector'}</p>
+            {webgl && (
+              <button type="button" className="chip mt-3" aria-pressed={booth} onClick={() => setBooth(!booth)}>
+                Projection booth
+              </button>
+            )}
             <p className="body mt-3">{sys.detail}</p>
           </div>
 
@@ -204,7 +212,7 @@ export default function Imax() {
         <ScreenSlot
           screen={sys.ratio}
           frame={sys.ratio}
-          alt={`${sys.name}: a ${ratio(sys.ratio)} screen lit by ${sys.beams === 2 ? 'two projectors' : 'one projector'}.`}
+          alt={webgl && booth ? `Projection booth with ${sys.beams === 2 ? "two projectors" : "one projector"} running.` : `${sys.name}: a ${ratio(sys.ratio)} screen lit by ${sys.beams === 2 ? 'two projectors' : 'one projector'}.`}
         />
       </div>
       </div>

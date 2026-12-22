@@ -137,7 +137,7 @@ export default function Sound() {
       : `Rendered to the ${lit} speakers nearest the sound, out of ${count}.`
 
   return (
-    <section ref={section} data-shot="sound" className="scene grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]" aria-labelledby="sound-title">
+    <section ref={section} data-shot="sound" className="scene sound-scene" aria-labelledby="sound-title">
       <div className="scrim">
         <h2 id="sound-title" className="display h-section max-w-[12ch]">
           Sound is built for the room too.
@@ -161,7 +161,7 @@ export default function Sound() {
         </p>
       </div>
 
-      <div className="panel grid gap-5 sm:grid-cols-[minmax(0,15rem)_1fr] sm:items-start">
+      <div className="sound-controls panel grid gap-5 sm:grid-cols-[minmax(0,15rem)_1fr] sm:items-start">
         <svg
           ref={svg}
           viewBox="0 0 300 420"

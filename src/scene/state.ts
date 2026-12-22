@@ -10,6 +10,8 @@ const settings = {
   /** Show 1.90 and 2.39 frame lines over the 1.43 picture (frame section). */
   guides: false,
   ignite: 0,
+  aperture: 1,
+  booth: false,
   /** Screen brightness set by the light demo, 0..1 */
   brightness: 1,
   /** Colour section: dim the cinema screen while the side-by-side photo is in view, so they don't double up. */
@@ -75,7 +77,7 @@ export const FOV = 40
 const tanHalf = Math.tan(((FOV / 2) * Math.PI) / 180)
 
 export type Slot = { x: number; y: number; width: number; height: number }
-export type View = { aspect: number; stacked: boolean; slot?: Slot }
+export type View = { aspect: number; stacked: boolean; slot?: Slot; closing?: number }
 
 // All bounds are viewport fractions. For Scale include the floor under the screen.
 function fit(s: Stage, aspect: number, box: Slot, floor = false): Pick<Shot, 'pos' | 'look'> {
@@ -101,7 +103,7 @@ function divePoint(s: Stage): [number, number] {
   return [(DIVE_U - 0.5) * SCREEN_W, screenCentreY(s.screenRatio) + (0.5 - v) * screenHeight(s.screenRatio)]
 }
 
-const SEATS_VIEW: Shot = { pos: [3, 8.1, 31], look: [0, 6.25, 0], light: 0.82, image: 1, seats: 1, speakers: 0 }
+const SEATS_VIEW: Shot = { pos: [5.5, 8.1, 31], look: [0, 6.25, 0], light: 0.82, image: 1, seats: 1, speakers: 0 }
 
 /** From the seats to the screen surface; distance shrinks exponentially so the last metre isn't rushed. */
 function dive(s: Stage, aspect: number): Shot {
@@ -109,12 +111,16 @@ function dive(s: Stage, aspect: number): Shot {
   if (!k) return SEATS_VIEW
   const [x, y] = divePoint(s)
   const z = SEATS_VIEW.pos[2] * (diveEnd(aspect) / SEATS_VIEW.pos[2]) ** s.dive
+  // Follow the right aisle down the rake, then rise toward the rocket.
+  const rise = Math.min(1, Math.max(0, (16 - z) / 14))
+  const turn = rise * rise * (3 - 2 * rise)
+  const aisleY = Math.max(4.5, 8.1 - (31 - z) * 0.22)
   return {
-    pos: [lerp(SEATS_VIEW.pos[0], x, k), lerp(SEATS_VIEW.pos[1], y, k), z],
+    pos: [lerp(SEATS_VIEW.pos[0], x, turn), lerp(aisleY, y, turn), z],
     look: [lerp(SEATS_VIEW.look[0], x, k), lerp(SEATS_VIEW.look[1], y, k), 0],
     light: lerp(SEATS_VIEW.light, 0.85, k),
     image: 1,
-    seats: 1 - k,
+    seats: 1 - turn,
     speakers: 0,
   }
 }
@@ -133,10 +139,31 @@ function backRow(aspect: number, stacked: boolean): Pick<Shot, 'pos' | 'look'> {
   return { pos: [stacked ? 0 : -3.5, eye, distance], look: [-pan, aim, 0] }
 }
 
-export function shotFor(name: string | undefined, s: Stage, { aspect, stacked, slot }: View): Shot {
+// From the audience, +z faces the booth. Offset the eye to keep both
+// lenses inside the same opening in the copy as the projected picture.
+export function boothView({ aspect, stacked, slot }: View): Pick<Shot, 'pos' | 'look'> {
+  const box = slot ?? (stacked ? topSlot : sideSlot)
+  const h = Math.max(4, 2.8 / box.height, 4.6 / (aspect * box.width))
+  const x = (box.x + box.width / 2 - 0.5) * h * aspect
+  const y = 14 + (box.y + box.height / 2 - 0.5) * h
+  return { pos: [x, y, 37 - h / (2 * tanHalf)], look: [x, y, 37] }
+}
+
+export function shotFor(name: string | undefined, s: Stage, { aspect, stacked, slot, closing = 0 }: View): Shot {
   const box = stacked ? topSlot : sideSlot
   const straight = { light: 1, image: 1, seats: 0, speakers: 0 }
   switch (name) {
+    case 'hook': {
+      const end = backRow(aspect, stacked)
+      const k = s.reduced ? 1 : s.aperture
+      return {
+        ...straight, seats: 1, image: 0,
+        pos: [end.pos[0] * k, lerp(14, end.pos[1], k), lerp(36, end.pos[2], k)],
+        look: [end.look[0] * k, lerp(7.25, end.look[1], k), 0],
+      }
+    }
+    case 'takeaway':
+      return { ...straight, ...backRow(aspect, stacked), seats: 1, light: 1 - closing, image: 0 }
     case 'frame':
     case 'imax':
       return { ...straight, ...fit(s, aspect, slot ?? box) }
@@ -148,14 +175,19 @@ export function shotFor(name: string | undefined, s: Stage, { aspect, stacked, s
       return { ...straight, ...fit(s, aspect, box), light: s.dimScreen ? 0.12 : 0.9, chart: s.dimScreen ? 0 : 1 }
     case 'scale':
       return { ...straight, ...fit(s, aspect, slot ?? box, true) }
-    case 'sound':
-      return { pos: [0, Math.max(73, 43 / aspect), 22], look: [0, 0, 19], light: 0.4, image: 1, seats: 1, speakers: 1 }
+    case 'sound': {
+      // Frame the speaker plane above the rake, beside the controls.
+      const h = stacked ? 112 : Math.max(49, 33 / (aspect * 0.42))
+      const x = stacked ? 0 : -0.275 * aspect * h
+      const z = stacked ? 19 + h * 0.30 : 19
+      return { pos: [x, 9.6 + h / (2 * tanHalf), z], look: [x, 0, z - 0.01], light: 0.4, image: 1, seats: 1, speakers: 1 }
+    }
     case 'formats':
       return { ...straight, ...fit(s, aspect, box), light: 0.35 }
     default:
       return {
         ...backRow(aspect, stacked), seats: 1, speakers: 0,
-        light: name === 'films' ? 0.3 : name === 'sources' ? 0.25 : 1,
+        light: name === 'films' ? 0.3 : name === 'sources' ? 0 : 1,
         image: name === 'films' ? 1 : 0,
       }
   }

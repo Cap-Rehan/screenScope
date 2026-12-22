@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { seatingLayout, buildBackGeometry } from './Seating'
-import { FOV, SCREEN_BOTTOM, SCREEN_W, screenHeight, shotFor, stage, type Shot } from './state'
+import { FOV, SCREEN_BOTTOM, SCREEN_W, screenHeight, boothView, shotFor, stage, type Shot } from './state'
 
-function projector(shot: Shot, aspect: number) {
+function projector(shot: Pick<Shot, 'pos' | 'look'>, aspect: number) {
   const camera = new PerspectiveCamera(FOV, aspect, 0.1, 200)
   camera.position.set(...shot.pos)
   camera.lookAt(...shot.look)
@@ -81,5 +81,33 @@ describe('auditorium framing', () => {
         expect(Math.min(...clearances)).toBeGreaterThan(0)
       }
     }
+  })
+})
+
+describe('chapter camera moves', () => {
+  it('keeps both lenses and the sound cutaway clear of the controls', () => {
+    for (const aspect of [390 / 844, 768 / 900, 1440 / 900, 2560 / 1080]) {
+      const view = { aspect, stacked: aspect < 1 }
+      const booth = projector(boothView(view), aspect)
+      const sound = projector(shotFor('sound', stage, view), aspect)
+      for (const side of [-1, 1]) {
+        for (const point of [booth(side * 1.7, 14, 37), sound(side * 12.1, 9.6, 0.75), sound(side * 12.1, 9.6, 36)]) {
+          expect(point.x).toBeGreaterThan(view.stacked ? 0 : 0.45)
+          expect(point.x).toBeLessThan(1)
+          expect(point.y).toBeGreaterThan(0)
+          expect(point.y).toBeLessThan(view.stacked ? 0.4 : 1)
+          expect(point.depth).toBeLessThan(1)
+        }
+      }
+    }
+  })
+
+  it('descends in the aisle before climbing to the pixel target', () => {
+    const view = { aspect: 1.6, stacked: false }
+    const at = (dive: number) => shotFor('pixels', { ...stage, dive }, view)
+    expect(Math.abs(at(0.2).pos[0] - 5.5)).toBeLessThan(0.75)
+    expect(at(0.2).pos[1]).toBeLessThan(at(0).pos[1])
+    expect(at(1).pos[1]).toBeGreaterThan(at(0).pos[1])
+    expect(at(1).pos.slice(0, 2)).toEqual(at(1).look.slice(0, 2))
   })
 })

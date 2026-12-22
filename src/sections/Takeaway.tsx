@@ -35,8 +35,9 @@ export default function Takeaway() {
     gsap
       .timeline()
       .to(stage, { ignite: 0, duration: 0.6, ease: 'power2.in' })
-      .add(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
-      .to(stage, { ignite: 1, duration: 2.4, ease: 'power2.inOut' }, '+=1.2')
+      .set(stage, { aperture: 0 })
+      .add(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      .to(stage, { ignite: 1, aperture: 1, duration: 2.4, ease: 'power2.inOut' }, '+=0.2')
   }
 
   return (

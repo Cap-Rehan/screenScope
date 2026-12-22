@@ -2,14 +2,13 @@ import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { fitFrame, MASTER_RATIO } from '../lib/geometry'
-import { gains, makeSpeakers } from '../lib/sound'
-import { FOV, SCREEN_W, screenCentreY, screenHeight, shotFor, stage, subscribeStage, type Shot } from './state'
+import { SoundField } from './SoundField'
+import { FOV, SCREEN_W, boothView, screenCentreY, screenHeight, shotFor, stage, subscribeStage, type Shot } from './state'
 import { Architecture } from './Architecture'
 import { Seating } from './Seating'
 import { LENS_Y, LENS_Z, Projection, type ProjectionState } from './Projection'
 import { useShots } from './useShots'
 
-const LAMP = new THREE.Color('#FFA531')
 const SCREEN_WHITE = new THREE.Color('#F3EEE4')
 const ROOM_W = 26
 const ROOM_D = 38
@@ -104,7 +103,7 @@ function Theater({ src }: { src: string }) {
 
   // Damped values the scene actually renders.
   const live = useRef({
-    first: true, chart: 0, guides: 0, personScale: 1,
+    first: true, booth: 0, position: new THREE.Vector3(), chart: 0, guides: 0, personScale: 1,
     ratio: stage.screenRatio, frame: stage.frameRatio, beams: stage.beams,
     shot: { light: 1, image: 0, seats: 1, speakers: 0 },
     look: new THREE.Vector3(0, 8.5, 0),
@@ -117,8 +116,6 @@ function Theater({ src }: { src: string }) {
     chart: useRef<THREE.Mesh>(null),
     architecture: useRef<THREE.Group>(null),
     seats: useRef<THREE.Group>(null),
-    speakers: useRef<THREE.InstancedMesh>(null),
-    orb: useRef<THREE.Mesh>(null),
     person: useRef<THREE.Mesh>(null),
     guides: [useRef<THREE.LineLoop>(null), useRef<THREE.LineLoop>(null)],
   }
@@ -181,10 +178,9 @@ function Theater({ src }: { src: string }) {
     return g
   }, [dustCount])
 
-  const tmp = useMemo(() => ({ c: new THREE.Color(), lastCount: 0, lastY: 0, speakers: makeSpeakers(32) }), [])
 
   useFrame((state, delta) => {
-    const { t: progress, chapters, stacked } = timeline.current
+    const { t: progress, chapters, stacked, closing } = timeline.current
     if (!chapters.length) return
     const L = live.current
     const reduced = stage.reduced
@@ -192,7 +188,7 @@ function Theater({ src }: { src: string }) {
     const dt = Math.min(delta, 0.1) // The first delta after idle includes time spent asleep.
     let moving = false
     const damp = (from: number, to: number, speed: number) => {
-      if (reduced || L.first || Math.abs(to - from) < 0.0001) return to
+      if (reduced || L.first || speed === Infinity || Math.abs(to - from) < 0.0001) return to
       moving = true
       return THREE.MathUtils.damp(from, to, speed, dt)
     }
@@ -205,16 +201,33 @@ function Theater({ src }: { src: string }) {
     const t = reduced ? Math.round(progress) : progress
     const i = Math.floor(t)
     const active = chapters[Math.round(t)].name
-    const shot = (index: number) => shotFor(chapters[index].name, stage, { aspect, stacked, slot: chapters[index].slot })
+    const shot = (index: number) => shotFor(chapters[index].name, stage, { aspect, stacked, slot: chapters[index].slot, closing: reduced ? Math.round(closing) : smooth(closing) })
     const target = t === i ? shot(i) : lerpShot(shot(i), shot(i + 1), smooth(t - i))
-    const ck = 3.2
-    camera.position.set(damp(camera.position.x, target.pos[0], ck), damp(camera.position.y, target.pos[1], ck), damp(camera.position.z, target.pos[2], ck))
+    // GSAP already eases the opening. A second spring would keep the
+    // camera drifting after the lamp and shutters have settled.
+    const ck = active === 'hook' && t === 0 ? Infinity : 3.2
+    L.position.set(damp(L.position.x, target.pos[0], ck), damp(L.position.y, target.pos[1], ck), damp(L.position.z, target.pos[2], ck))
     L.look.set(damp(L.look.x, target.look[0], ck), damp(L.look.y, target.look[1], ck), damp(L.look.z, target.look[2], ck))
+    camera.position.copy(L.position)
     camera.lookAt(L.look)
+    // Rotate about the vertical axis. Blending the forward and reverse
+    // look targets directly would pass through the camera and flip the view.
+    const imax = chapters[i].name === 'imax' ? 1 - smooth(t - i)
+      : chapters[i + 1]?.name === 'imax' ? smooth(t - i) : 0
+    L.booth = damp(L.booth, stage.booth ? imax : 0, 6)
+    if (L.booth > 0) {
+      const { pos } = boothView({ aspect, stacked, slot: chapters.find(ch => ch.name === 'imax')?.slot })
+      const turn = smooth(L.booth)
+      const mix = THREE.MathUtils.lerp
+      camera.position.set(mix(L.position.x, pos[0], turn), mix(L.position.y, pos[1], turn), mix(L.position.z, pos[2], turn))
+      camera.rotation.reorder('YXZ')
+      camera.rotation.set(camera.rotation.x * (1 - turn), mix(camera.rotation.y, Math.PI, turn), 0, 'YXZ')
+    }
     for (const key of ['light', 'image', 'seats', 'speakers'] as const) L.shot[key] = damp(L.shot[key], target[key], ck)
     L.chart = damp(L.chart, chartTex.image ? target.chart ?? 0 : 0, ck)
 
     const light = L.shot.light * stage.ignite
+    const aperture = active === 'hook' && !reduced ? Math.max(0.001, stage.aperture) : 1
     const H = screenHeight(L.ratio)
     const cy = screenCentreY(L.ratio)
 
@@ -223,7 +236,7 @@ function Theater({ src }: { src: string }) {
     refs.surface.current!.position.y = cy
     const fit = fitFrame(L.frame, L.ratio)
     const iw = SCREEN_W * fit.w
-    const ih = H * fit.h
+    const ih = H * fit.h * aperture
     for (const m of [refs.image.current!, refs.blank.current!]) {
       m.scale.set(iw, ih, 1)
       m.position.y = cy
@@ -266,8 +279,13 @@ function Theater({ src }: { src: string }) {
     projection.light = light
     projection.dual = L.beams - 1
     projection.colour.copy(HOUSE).lerp(reflected, L.shot.image).lerp(birdColour, L.chart)
-    projection.room = L.shot.seats
+    projection.room = Math.max(L.shot.seats, smooth(L.booth))
     projection.overhead = L.shot.speakers
+    // The overhead camera can be 160 m above the room on narrow screens.
+    // Move the fog with it so the acoustic plan stays legible.
+    const fog = state.scene.fog as THREE.Fog
+    fog.near = 60 + 125 * projection.overhead
+    fog.far = fog.near + 110
 
     // The person keeps 1.8 m against the real width of the screen picked in the scale section.
     const metres = active === 'scale' ? stage.screenMetres : SCREEN_W
@@ -276,35 +294,10 @@ function Theater({ src }: { src: string }) {
     refs.person.current!.visible = active === 'scale'
 
     // Clear the rake before the camera drops into the rows on the way to a flat demo.
-    const room = THREE.MathUtils.smoothstep(L.shot.seats, 0.35, 1)
+    const room = THREE.MathUtils.smoothstep(projection.room, 0.35, 1)
     fade(refs.seats.current!, room)
     // Leave the roof open for the overhead sound plan.
     fade(refs.architecture.current!, room * (1 - L.shot.speakers))
-
-    // Speakers mirror the sound demo.
-    const sp = refs.speakers.current!
-    const orb = refs.orb.current!
-    orb.visible = sp.visible = L.shot.speakers > 0.02
-    if (sp.visible) {
-      if (tmp.lastCount !== stage.speakerCount || tmp.lastY !== cy) {
-        tmp.speakers = makeSpeakers(stage.speakerCount)
-        tmp.lastCount = stage.speakerCount
-        tmp.lastY = cy
-        sp.count = tmp.speakers.length
-        tmp.speakers.forEach((s, n) => {
-          const y = s.y === 0 ? cy : 7.5
-          sp.setMatrixAt(n, new THREE.Matrix4().makeTranslation((s.x - 0.5) * ROOM_W * 0.98, y, s.y === 0 ? -0.4 : 0.6 + s.y * (ROOM_D - 2)))
-        })
-        sp.instanceMatrix.needsUpdate = true
-      }
-      const g = gains(tmp.speakers, stage.orb, stage.soundMode)
-      // Lit speakers pulse with the demo's live audio level (1 when silent).
-      const pulse = 0.45 + 0.55 * stage.level
-      g.forEach((gain, n) => sp.setColorAt(n, tmp.c.setRGB(0.12, 0.1, 0.09).lerp(LAMP, gain * L.shot.speakers * pulse)))
-      if (sp.instanceColor) sp.instanceColor.needsUpdate = true
-      orb.position.set((stage.orb.x - 0.5) * ROOM_W * 0.9, 6, 0.6 + stage.orb.y * (ROOM_D - 3))
-      orb.scale.setScalar(L.shot.speakers * (0.8 + 0.4 * stage.level))
-    }
 
     // Dust: drifts upward; brighter near the beam axis.
     const pts = dust.attributes.position as THREE.BufferAttribute
@@ -380,14 +373,7 @@ function Theater({ src }: { src: string }) {
         <meshBasicMaterial color="#ffebca" />
       </mesh>
 
-      <instancedMesh ref={refs.speakers} args={[undefined, undefined, 64]}>
-        <boxGeometry args={[0.7, 0.7, 0.7]} />
-        <meshBasicMaterial />
-      </instancedMesh>
-      <mesh ref={refs.orb}>
-        <sphereGeometry args={[0.7, 20, 20]} />
-        <meshBasicMaterial color="#F3EEE4" />
-      </mesh>
+      <SoundField projection={projection} />
 
       <points geometry={dust}>
         <pointsMaterial map={dot} vertexColors size={0.095} transparent blending={THREE.AdditiveBlending} depthWrite={false} />

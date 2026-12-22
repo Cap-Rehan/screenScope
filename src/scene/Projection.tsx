@@ -91,12 +91,60 @@ const hazeFragment = `
   }
 `
 
-function Projector() {
+// Recessed vents, turned metal lens rings and status lamps on a single faceplate.
+const panelFragment = `
+  varying vec2 vUv;
+  void main() {
+    vec2 p = (vUv - .5) * vec2(1.42, 1.04);
+    float r = length(p);
+    vec3 body = vec3(.021, .019, .018) * (.6 + vUv.y);
+    if (abs(p.x) > .465 && abs(p.x) < .635 && abs(p.y) < .33) {
+      body *= .15 + smoothstep(.56, .95, fract(p.y * 26.));
+    }
+    if (r < .438) {
+      float rim = smoothstep(.86, 1., cos(r * 240.));
+      body = vec3(.009) + vec3(.24, .17, .11) * rim * (.5 + p.y);
+    }
+    if (distance(abs(p), vec2(.66, .47)) < .012) body = vec3(.095);
+    if (distance(p, vec2(-.55, -.415)) < .017) body = vec3(1., .35, .04);
+    gl_FragColor = vec4(body, 1.);
+    #include <colorspace_fragment>
+  }
+`
+
+const flareFragment = `
+  varying vec2 vUv;
+  uniform float light;
+  void main() {
+    vec2 p = vUv - .5;
+    float halo = exp(-length(p) * 12.);
+    float streak = exp(-abs(p.y) * 180. - abs(p.x) * 7.);
+    float fade = 1. - smoothstep(.35, .5, length(p));
+    gl_FragColor = vec4(1., .73, .36, light * fade * (.8 * halo + .32 * streak));
+  }
+`
+
+function Projector({ state }: { state: ProjectionState }) {
+  const flare = useRef<THREE.ShaderMaterial>(null)
+  const lens = useRef<THREE.MeshStandardMaterial>(null)
+  useFrame(() => {
+    flare.current!.uniforms.light.value = state.light
+    lens.current!.emissiveIntensity = state.light * 1.7
+  })
   return (
     <group>
       <mesh position-z={0.68}>
         <boxGeometry args={[1.42, 1.04, 1.15]} />
         <meshStandardMaterial color="#282329" metalness={0.55} roughness={0.46} />
+      </mesh>
+      <mesh position-z={0.1} rotation-y={Math.PI}>
+        <planeGeometry args={[1.42, 1.04]} />
+        <shaderMaterial vertexShader={uvVertex} fragmentShader={panelFragment} />
+      </mesh>
+      <mesh position-z={-0.33} rotation-y={Math.PI} renderOrder={2}>
+        <planeGeometry args={[3.8, 3.8]} />
+        <shaderMaterial ref={flare} uniforms={{ light: { value: 0 } }} vertexShader={uvVertex}
+          fragmentShader={flareFragment} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
       <mesh rotation-x={Math.PI / 2} position-z={0.13}>
         <cylinderGeometry args={[0.32, 0.36, 0.35, 24]} />
@@ -104,7 +152,7 @@ function Projector() {
       </mesh>
       <mesh position-z={-0.06}>
         <sphereGeometry args={[0.255, 20, 12]} />
-        <meshStandardMaterial color="#fff0bc" emissive="#ffd080" emissiveIntensity={1.3} roughness={0.08} />
+        <meshStandardMaterial ref={lens} color="#171410" emissive="#ffda93" roughness={0.08} />
       </mesh>
     </group>
   )
@@ -198,14 +246,14 @@ export function Projection({ state }: { state: ProjectionState }) {
       <group ref={booth} position={[0, LENS_Y, LENS_Z]}>
         <mesh position-z={1.56}>
           <boxGeometry args={[6.2, 3.2, 0.48]} />
-          <meshLambertMaterial color="#201c1e" />
+          <meshLambertMaterial color="#100f11" />
         </mesh>
         <mesh position={[0, -0.63, 0.67]}>
           <boxGeometry args={[4.3, 0.17, 1.45]} />
-          <meshLambertMaterial color="#76543b" />
+          <meshLambertMaterial color="#38291e" />
         </mesh>
-        <group ref={primary}><Projector /></group>
-        <group ref={secondary}><Projector /></group>
+        <group ref={primary}><Projector state={state} /></group>
+        <group ref={secondary}><Projector state={state} /></group>
       </group>
     </>
   )
