@@ -3,6 +3,7 @@ import { EnvContext } from './components/ui'
 import { hasWebGL, useMasterImage, useReducedMotion } from './lib/hooks'
 import { createPortal } from 'react-dom'
 import { stage, defaultSeat } from './scene/state'
+import { ease, progress, useDesktopMotion } from './lib/desktop'
 import Hook from './sections/Hook'
 import Frame from './sections/Frame'
 import Seats from './sections/Seats'
@@ -27,11 +28,52 @@ class StageErrorBoundary extends Component<{ onError: () => void; children: Reac
   }
 }
 
-// Reuse one WebGL context. The full frame comparison separates the two
-// viewing areas, so the canvas changes hosts while it is out of sight.
-function Auditorium({ src, onError }: { src: string; onError: () => void }) {
+// Desktop tracks the scroll continuously. Compact layouts move the same
+// WebGL canvas between two slots while it is out of sight.
+function Auditorium({ src, onError, desktop }: { src: string; onError: () => void; desktop: boolean }) {
   const [host] = useState(() => document.createElement('div'))
   useLayoutEffect(() => {
+    stage.desktop = desktop
+    host.addEventListener('webglcontextlost', onError, true)
+    if (desktop) {
+      const frame = document.getElementById('frame')!
+      const panel = frame.firstElementChild as HTMLElement
+      const main = document.querySelector('main')!
+      host.className = 'canvas-host cinema'
+      document.body.prepend(host)
+      const update = () => {
+        const rect = frame.getBoundingClientRect()
+        const { travel } = progress(rect.top, rect.bottom - panel.offsetHeight, innerHeight)
+        stage.travel = travel
+        stage.opening = travel < 1
+        const approach = 1 - Math.abs(travel - 1)
+        const reveal = ease((approach - 0.56) / 0.36)
+        // Hold both images at the same vertical centre during the dissolve.
+        const offset = Math.max(0, rect.top) + Math.min(0, rect.bottom - panel.offsetHeight)
+        panel.style.transform = `translateY(${-offset * ease(approach / 0.56)}px)`
+        panel.style.pointerEvents = reveal < 0.5 ? 'none' : ''
+        host.style.setProperty('--pan', String(ease(travel)))
+        main.style.setProperty('--comparison', String(reveal))
+        host.style.opacity = String(1 - reveal)
+        host.style.filter = reveal > 0 && reveal < 1 ? `blur(${12 * reveal}px)` : ''
+      }
+      const observer = new ResizeObserver(update)
+      observer.observe(frame)
+      observer.observe(panel)
+      window.addEventListener('scroll', update, { passive: true })
+      window.addEventListener('resize', update)
+      update()
+      return () => {
+        observer.disconnect()
+        window.removeEventListener('scroll', update)
+        window.removeEventListener('resize', update)
+        host.removeEventListener('webglcontextlost', onError, true)
+        panel.style.transform = ''
+        panel.style.pointerEvents = ''
+        host.removeAttribute('style')
+        host.remove()
+      }
+    }
     const opening = document.getElementById('opening-stage')!
     const seats = document.getElementById('seat-stage')!
     host.className = 'canvas-host'
@@ -45,13 +87,12 @@ function Auditorium({ src, onError }: { src: string; onError: () => void }) {
     attach(seats.getBoundingClientRect().top < window.innerHeight && window.scrollY > 0 ? seats : opening)
     observer.observe(opening)
     observer.observe(seats)
-    host.addEventListener('webglcontextlost', onError, true)
     return () => {
       host.removeEventListener('webglcontextlost', onError, true)
       observer.disconnect()
       host.remove()
     }
-  }, [host, onError])
+  }, [host, onError, desktop])
   return createPortal(<Suspense fallback={null}><Stage src={src} /></Suspense>, host)
 }
 
@@ -60,29 +101,40 @@ export default function App() {
   const still = useMasterImage()
   const [webgl, setWebgl] = useState(hasWebGL)
   const onError = useCallback(() => setWebgl(false), [])
+  const desktop = useDesktopMotion() && webgl
   const [replay, setReplay] = useState(0)
   useEffect(() => { stage.reduced = reduced }, [reduced])
   useEffect(() => {
     let cancelled = false
     document.fonts.ready.then(() => {
-      if (!cancelled && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
+      if (!cancelled && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
     })
     return () => { cancelled = true }
   }, [])
 
-  function restart() {
+  async function restart() {
+    if (desktop) {
+      const fade = document.body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 430, fill: 'forwards' })
+      await fade.finished
+      fade.cancel()
+      stage.replay++
+      document.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650 })
+    }
     Object.assign(stage, defaultSeat)
     setReplay(n => n + 1)
     history.replaceState(null, '', location.pathname + location.search)
     window.scrollTo({ top: 0, behavior: 'instant' })
-    document.getElementById('question')?.focus({ preventScroll: true })
   }
+
+  useLayoutEffect(() => {
+    if (replay) document.getElementById('question')?.focus({ preventScroll: true })
+  }, [replay])
 
   return (
     <EnvContext value={{ webgl, reduced, still }}>
-      <main data-webgl={webgl}>
-        <Hook />
-        <Frame key={`frame-${replay}`} />
+      <main data-webgl={webgl} data-cinema={desktop}>
+        <Hook key={desktop ? replay : 0} />
+        <Frame desktop={desktop} replay={replay} />
         <Seats replay={replay} />
         <Finder onReplay={restart} />
         <footer>
@@ -95,7 +147,7 @@ export default function App() {
         </footer>
       </main>
       {webgl && <StageErrorBoundary onError={onError}>
-        <Auditorium src={still.src} onError={onError} />
+        <Auditorium desktop={desktop} src={still.src} onError={onError} />
       </StageErrorBoundary>}
     </EnvContext>
   )

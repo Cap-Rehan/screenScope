@@ -177,3 +177,43 @@ footer a { text-decoration: underline; }
   nav { font-size: .925rem; gap: .8rem; }
   nav .action { padding-inline: .75rem; }
 }
+
+/* One continuous desktop camera behind the three story sections. */
+.canvas-host.cinema { position: fixed; }
+main[data-cinema=true] { position: relative; }
+main[data-cinema=true] :is(#screens,footer) { position: relative; background: black; }
+.canvas-host.cinema::before, .canvas-host.cinema::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.canvas-host.cinema::before {
+  opacity: calc(1 - var(--pan));
+  background: linear-gradient(90deg, #000 0%, #000d 27%, transparent 54%);
+}
+main[data-cinema=true] #opening-stage { display: none; }
+main[data-cinema=true] .opening-copy > * { animation: title-in .95s .45s both; }
+main[data-cinema=true] .opening-copy p { animation-delay: .65s; }
+main[data-cinema=true] .opening-copy nav { animation-delay: .8s; }
+@keyframes title-in {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+main[data-cinema=true] #frame { height: 185svh; }
+main[data-cinema=true] .frames {
+  position: sticky;
+  top: 0;
+  border: none;
+  opacity: var(--comparison, 0);
+  background: transparent;
+}
+main[data-cinema=true] .comparison { transform: scale(calc(.85 + var(--comparison, 0) * .15)); }
+main[data-cinema=true] .seats { border: none; }
+.canvas-host.cinema::after {
+  opacity: var(--pan);
+  background: linear-gradient(90deg, transparent 43%, #000e 65%, black 90%);
+}
+main[data-cinema=true] #seat-stage { max-height: 88svh; }
+main[data-cinema=true] .frames .comparison { max-width: 121svh; }
+html:has(main[data-cinema=true]) { scroll-behavior: smooth; }

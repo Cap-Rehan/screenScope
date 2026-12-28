@@ -6,7 +6,7 @@ A short interactive guide to IMAX framing, cinema seats and local screens.
 - **Try a seat** in the [Priya IMAX reconstruction](research_notes/priya-imax.md). The 21 × 11 m screen and booking layout come from references. Room depth, slope, screen curvature and eye positions are estimates. The chart includes 314 numbered seats and two accessible positions. Only the numbered seats are simulated.
 - **Find a screen** in Delhi, Noida or Gurugram. The curated links lead to IMAX venue pages. Replay resets the frame and seat while keeping the selected area.
 
-The opening and seat viewer share one on-demand Three.js canvas. The frame comparison uses HTML and CSS. Without WebGL, a top-down diagram shows the selected seat and its horizontal viewing angle. Reduced motion skips the opening reveal and camera transitions.
+The opening and seat viewer share one on-demand Three.js canvas. On desktop, the projector opens, scrolling moves the camera and expands the frame in three steps, and replay restarts the sequence. Compact and touch-first layouts use direct controls. The frame comparison uses HTML and CSS. Without WebGL, a top-down diagram shows the selected seat and its horizontal viewing angle. Reduced motion skips the opening reveal and camera transitions.
 
 ## Local development
 

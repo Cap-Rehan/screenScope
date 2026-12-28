@@ -1,7 +1,7 @@
 import { seatEye } from './rows'
 
 export const defaultSeat = { row: 7, seat: 12, overview: false }
-const settings = { ...defaultSeat, opening: true, reduced: false }
+const settings = { ...defaultSeat, opening: true, reduced: false, desktop: false, travel: 0, replay: 0 }
 
 // The opening and seat viewer share one canvas.
 // Wake its demand loop only when an input changes.

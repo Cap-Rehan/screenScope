@@ -1,3 +1,4 @@
+import { ease } from '../lib/desktop'
 import { bendScreen, SEGMENTS } from './screenCurve'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
@@ -55,7 +56,7 @@ function Theater({ src }: { src: string }) {
   }, [size.width, size.height, setDpr])
   const picture = useLoader(THREE.TextureLoader, src)
   picture.colorSpace = THREE.SRGBColorSpace
-  const live = useRef({ first: true, opening: stage.opening, overview: 0, position: new THREE.Vector3() })
+  const live = useRef({ first: true, replay: stage.replay, started: 0, opening: stage.opening, overview: 0, position: new THREE.Vector3() })
   const surface = useRef<THREE.Mesh>(null)
   const marker = useRef<THREE.Mesh>(null)
   const dot = useMemo(() => radialTexture('transparent'), [])
@@ -64,8 +65,6 @@ function Theater({ src }: { src: string }) {
     light: 0.9, dual: 0, colour: bounceColour(picture.image as HTMLImageElement), room: 1, overhead: 0,
   }), [picture])
   useEffect(() => {
-    picture.repeat.y = MASTER_RATIO * PRIYA_HEIGHT / SCREEN_W
-    picture.offset.y = (1 - picture.repeat.y) / 2
     invalidate()
   }, [picture, invalidate])
   useEffect(() => () => dot.dispose(), [dot])
@@ -86,6 +85,11 @@ function Theater({ src }: { src: string }) {
   useFrame((state, delta) => {
     const L = live.current
     if (L.first) bendScreen(surface.current!, 1)
+    const now = state.clock.elapsedTime
+    if (L.first || L.replay !== stage.replay) {
+      L.started = stage.desktop && window.scrollY < 5 ? now : -10
+      L.replay = stage.replay
+    }
     const reduced = stage.reduced
     const snap = reduced || L.first || L.opening !== stage.opening
     L.opening = stage.opening
@@ -97,13 +101,44 @@ function Theater({ src }: { src: string }) {
       return THREE.MathUtils.damp(from, to, speed, dt)
     }
     const [x, y, z] = cameraSeat(stage)
-    camera.fov = seatFov(size.width / size.height)
-    camera.updateProjectionMatrix()
+    const aspect = size.width / size.height
+    const travel = stage.desktop ? stage.travel : 0
+    const approach = 1 - Math.abs(travel - 1)
+    const age = now - L.started
+    const ignition = stage.desktop && travel < 0.1 ? ease(age / 1.8) : 1
+    const aperture = Math.max(0.006, ease((ignition - 0.06) / 0.94))
+    if (ignition < 1) moving = true
+    projection.light = 0.9 * (0.04 + 0.96 * ease(ignition * 2.5))
+    projection.heightLit = PRIYA_HEIGHT * aperture
+    surface.current!.scale.y = aperture
+    picture.repeat.y = MASTER_RATIO * projection.heightLit / SCREEN_W
+    picture.offset.y = (1 - picture.repeat.y) / 2
+    const material = surface.current!.material as THREE.MeshBasicMaterial
+    material.color.setScalar(0.905 * ease(ignition * 1.6))
+    if (stage.desktop) {
+      // Slide the optical centre across the page as the copy changes sides.
+      const pan = ease(travel / 0.78)
+      const centre = THREE.MathUtils.lerp(0.665, 0.31, pan)
+      const width = THREE.MathUtils.lerp(0.68, 0.62, pan)
+      camera.fov = seatFov(aspect * width)
+      camera.setViewOffset(size.width, size.height, (0.5 - centre) * size.width, 0, size.width, size.height)
+    } else {
+      camera.fov = seatFov(aspect)
+      camera.clearViewOffset()
+    }
     L.position.set(damp(L.position.x, x, 8), damp(L.position.y, y, 8), damp(L.position.z, z, 8))
     camera.position.copy(L.position)
+    if (stage.desktop) {
+      const mix = THREE.MathUtils.lerp
+      camera.position.set(
+        mix(L.position.x, 0, approach) - 2.6 * (1 - ignition),
+        mix(L.position.y, screenCentre, approach) + 3 * (1 - ignition) + 1.3 * Math.sin(Math.PI * approach),
+        mix(L.position.z, 9.2, approach),
+      )
+    }
     camera.lookAt(0, screenCentre, 0)
     // Sweep above the seats and turn to face the audience from the screen.
-    L.overview = damp(L.overview, stage.overview && !stage.opening ? 1 : 0, 6)
+    L.overview = damp(L.overview, stage.overview && !stage.opening ? 1 - approach : 0, 6)
     if (L.overview > 0) {
       const turn = smooth(L.overview)
       const mix = THREE.MathUtils.lerp
