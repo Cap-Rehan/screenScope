@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Priya IMAX · Sightline study</title>
+<style>
+body{margin:0 auto;max-width:900px;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,inherit)}
+*{box-sizing:border-box}p{margin:8px 0}small,summary{font-size:13px}button,select{font:inherit;background:var(--secondary,#eee);color:var(--foreground,#222);border:1px solid var(--border,#999);padding:8px 11px;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#ffca74;color:#251813;border-color:#ffca74}
+nav,.line{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.line{justify-content:space-between}
+svg{display:block;width:100%;background:#15161f;border-radius:var(--radius,12px);font-family:system-ui}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 22px;margin:14px 0}
+input{width:100%;accent-color:#b76941;margin:9px 0}output{float:right;font-weight:bold}
+details{border-top:1px solid var(--border,#aaa);margin-top:14px;padding-top:10px}summary{cursor:pointer}
+@media(max-width:520px){.grid{grid-template-columns:1fr}button,select{padding:9px 7px}.stats small{font-size:11px}nav{gap:4px}}
+</style>
+<p><b>Priya IMAX · Delhi</b> &nbsp; / &nbsp; Estimated side section</p>
+<nav id="picks" aria-label="Compare seats"></nav>
+<svg id="section" viewBox="0 0 700 410" role="img" aria-label="Stepped auditorium with screen and selected seat sightlines"></svg>
+<div class="stats" id="stats"></div>
+<div class="line"><b id="viewTitle"></b><small>Fixed 90° horizontal lens</small></div>
+<svg id="view" viewBox="0 0 700 470" role="img" aria-label="Screen projected from seated eye level with a level horizon"></svg>
+<p id="caption"></p>
+<small>21 × 11 m screen with an estimated 0.95 m forward curve at the edges. Row order follows the booking chart. Room dimensions and seat spacing are estimates. The dashed line marks eye level. Clearance assumes aligned viewers with head tops 12 cm above eye level.</small>
+<details open><summary>Adjust the reconstruction</summary>
+<div class="grid" id="controls"></div>
+<div class="line"><button id="reset">Reset dimensions</button><small id="rake"></small></div>
+<small>Side section projects seats onto the room centreline. The lower view faces straight ahead without head tilt. P represents a central rear viewpoint. Seats, railings and people are omitted from the lower view.</small>
+</details>
+<script>
+const el=id=>document.getElementById(id), rows='ABCDEFGHJKLMNP', centres=[7,11,14,14,14,12,12,12,12,14,14,14,14]
+const dims=[
+ ['Front row distance',7,5,10,.1],['Screen bottom',1.8,1,3,.05],
+ ['Regular row spacing',1,.85,1.2,.01],['Regular row rise',.36,.25,.48,.01],
+ ['Extra spacing at J',.85,.4,1.4,.05],['Total rise from H to J',.52,.3,.8,.01],
+ ['Seated eye height',1.2,1,1.4,.01],['Seat centre spacing',.62,.52,.75,.01],
+ ['N to P spacing',1.6,1.3,2.2,.05],['N to P rise',.55,.3,.85,.05]]
+const presets=['A07','F11','G12','H12','J16','N14','P']
+let seat='H12'
+const key=i=>i===13?'P':rows[i]+String(centres[i]).padStart(2,'0')
+el('picks').innerHTML=presets.map(s=>'<button>'+s+'</button>').join('')+'<select aria-label="Central seat by row"><option disabled value="">Centre row</option>'+Array.from(rows,(_,i)=>'<option>'+key(i)+'</option>').join('')+'</select>'
+el('controls').innerHTML=dims.map(([label,v,min,max,step],i)=>`<label>${label} <output id="v${i}"></output><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" id="d${i}"></label>`).join('')
+const inputs=dims.map((_,i)=>el('d'+i)),select=document.querySelector('select')
+select.onchange=()=>{seat=select.value;draw()}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{seat=b.textContent;draw()}
+el('controls').oninput=draw
+el('reset').onclick=()=>{inputs.forEach((e,i)=>e.value=dims[i][1]);draw()}
+const advance=0.95, radius=(10.5**2+advance**2)/(2*advance)
+const deg=a=>a*180/Math.PI
+function model(s,[front,bottom,pitch,rise,extra,jump,eye,width,rear,step]){
+ const tiers=Array.from(rows,(_,i)=>[front+Math.min(i,12)*pitch+(i>=8?extra:0)+(i===13?rear:0),Math.min(i,12)*rise+(i>=8?jump-rise:0)+(i===13?step:0)])
+ const i=rows.indexOf(s[0]),[z,y]=tiers[i],x=i===13?0:(centres[i]-Number(s.slice(1)))*width,h=y+eye
+ const span=deg(Math.atan((10.5-x)/(z-advance))+Math.atan((10.5+x)/(z-advance))), tilt=deg(Math.atan2(bottom+5.5-h,Math.hypot(z,x)))
+ return {tiers,i,z,x,h,span,tilt}
+}
+function draw(){
+ const v=inputs.map((e,i)=>{el('v'+i).textContent=(+e.value).toFixed(2)+' m';return +e.value})
+ const {tiers,i,z,x,h,span,tilt}=model(seat,v),bottom=v[1]
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.textContent===seat)
+ select.value=seat===key(i)?seat:''
+ const k=Math.min(635/(tiers[13][0]+1),335/(bottom+11)),X=d=>40+d*k,Y=a=>362-a*k
+ const gold='#ffca74',ink='#dae1ee'
+ const label=(x,y,t,c=ink,size=15)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${c}" font-size="${size}">${t}</text>`
+ let path='M40 362'
+ tiers.forEach(([d,a])=>path+=' H'+X(d-.6)+' V'+Y(a))
+ let svg=`<path d="${path} H${X(tiers[13][0]+.8)} V362 Z" fill="#39232d" stroke="#b67573"/>
+ <path d="M40 ${Y(bottom)} V${Y(bottom+11)} L${X(z)} ${Y(h)} Z" fill="#fbc16614" stroke="#e6b462" stroke-width="1.2"/>
+ <path d="M40 ${Y(bottom+5.5)} L${X(z)} ${Y(h)}" stroke="#ffe1aa"/>
+ <path d="M40 ${Y(h)} H${X(z)}" stroke="#95abbf" stroke-dasharray="5 4"/>
+ <path d="M40 ${Y(bottom)} V${Y(bottom+11)}" stroke="#fff" stroke-width="6"/>
+ <text transform="translate(24 ${Y(bottom+5.5)}) rotate(-90)" fill="white" text-anchor="middle" font-size="16">11 m screen</text>`
+ tiers.forEach(([d,a],j)=>{
+ const c=j===i?gold:'#d76d6f'
+ svg+=`<g transform="translate(${X(d)} ${Y(a)}) scale(${k})" fill="${c}"><rect x="-.42" y="-.55" width=".72" height=".19" rx=".07"/><rect x=".13" y="-1.12" width=".2" height=".98" rx=".09" transform="rotate(6 .13 -.55)"/><rect x="-.18" y="-.42" width=".36" height=".42"/></g>`
+ svg+=label(X(d),386,rows[j],j===i?gold:ink,16)
+ if(j===i)svg+=`<circle cx="${X(d)}" cy="${Y(h)}" r="5" fill="${gold}"/>`+label(X(d),Y(h)-16,seat,gold,19)
+ })
+ const aisle=X((tiers[7][0]+tiers[8][0])/2)
+ svg+=`<path d="M${aisle} ${Y(tiers[8][1])+5} V335" stroke="#e6acaa"/>`+label(aisle,353,'Aisle','#ffb8b2',14)
+ el('section').innerHTML=svg
+ el('stats').innerHTML=[['Screen setback',z.toFixed(2)+' m'],['Horizontal span',span.toFixed(1)+'°'],['Gaze to centre',(tilt>0?'+':'')+tilt.toFixed(1)+'°']].map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')
+ el('viewTitle').textContent=seat+' · Screen framing'
+ const project=(u,v)=>{
+   const scale=350/(z-radius+Math.sqrt(radius**2-u**2))
+   return [350+(u-x)*scale,235-(v-h)*scale]
+ }
+ const upper=Array.from({length:65},(_,i)=>project(21*i/64-10.5,bottom+11))
+ const lower=Array.from({length:65},(_,i)=>project(10.5-21*i/64,bottom))
+ const top=upper[0][1],left=upper[0][0],w=upper[64][0]-left
+ const centre=project(0,bottom+5.5)
+ el('view').innerHTML=`<defs><linearGradient id="light" x2="0" y2="1"><stop stop-color="#afcbef"/><stop offset="1" stop-color="#ffdcc0"/></linearGradient></defs>
+ <path d="M${upper.concat(lower).join(' L')} Z" fill="url(#light)" stroke="white" stroke-width="2"/>
+ <path d="M0 235 H700" stroke="#986039" stroke-width="2" stroke-dasharray="7 5"/>
+ <circle cx="${centre[0]}" cy="${centre[1]}" r="6" fill="#492f34"/>`
+ el('caption').textContent=(x?Math.abs(x).toFixed(2)+' m '+(x<0?'left':'right')+' of block centre. ':'Centred. ')+(top<0?'Look up to see the top edge. ':'Top edge visible. ')+(left<0||left+w>700?'The screen extends beyond the lens.':'')
+ const clearance=Math.min(...tiers.slice(0,i).map(([d,y])=>bottom+(h-bottom)*d/z-y-v[6]-.12))
+ if(i)el('caption').textContent+=' Lower edge '+(clearance<0?'blocked by ':'clears heads by ')+Math.abs(clearance*100).toFixed(1)+' cm in section.'
+ el('rake').textContent=deg(Math.atan(v[3]/v[2])).toFixed(1)+'° regular slope · '+tiers[13][0].toFixed(2)+' m to P'
+}
+draw()
+</script></html>

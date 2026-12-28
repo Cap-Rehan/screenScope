@@ -1,0 +1,87 @@
+{
+  "source": "User-supplied Priya IMAX booking chart for 2026-12-29 10:20, Delhi",
+  "order": "Front to rear. Blocks in chart order from left to right. Number from 01 across each regular row.",
+  "regularRowBlockCounts": {
+    "A": [
+      0,
+      13,
+      0
+    ],
+    "B": [
+      4,
+      13,
+      3
+    ],
+    "C": [
+      7,
+      13,
+      5
+    ],
+    "D": [
+      7,
+      13,
+      5
+    ],
+    "E": [
+      7,
+      13,
+      5
+    ],
+    "F": [
+      5,
+      13,
+      5
+    ],
+    "G": [
+      5,
+      13,
+      5
+    ],
+    "H": [
+      5,
+      13,
+      5
+    ],
+    "J": [
+      5,
+      13,
+      5
+    ],
+    "K": [
+      7,
+      13,
+      5
+    ],
+    "L": [
+      7,
+      13,
+      5
+    ],
+    "M": [
+      7,
+      13,
+      5
+    ],
+    "N": [
+      7,
+      13,
+      5
+    ]
+  },
+  "rearRow": {
+    "label": "P",
+    "accessibleSymbols": 2,
+    "numberedReclinerRange": [
+      3,
+      16
+    ]
+  },
+  "crossAisle": {
+    "betweenRows": [
+      "H",
+      "J"
+    ],
+    "basis": "Visitor recollection of ordinary walkway in front of J, consistent with side photograph",
+    "widthMetres": null
+  }
+}

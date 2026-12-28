@@ -1,39 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
-
-/** Runs `apply` whenever the section is in the middle of the viewport, and again when deps change while it is. */
-export function useWhileActive(ref: RefObject<HTMLElement | null>, apply: () => void, deps: unknown[]) {
-  const applyRef = useRef(apply)
-  applyRef.current = apply
-  const active = useRef(false)
-
-  useEffect(() => {
-    if (!ref.current) return
-    const sync = (isActive: boolean) => {
-      active.current = isActive
-      if (isActive) applyRef.current()
-    }
-    const st = ScrollTrigger.create({
-      trigger: ref.current,
-      start: 'top center',
-      end: 'bottom center',
-      onToggle: (self) => sync(self.isActive),
-      onRefresh: (self) => sync(self.isActive),
-    })
-    sync(st.isActive)
-    return () => {
-      active.current = false
-      st.kill()
-    }
-  }, [ref])
-
-  useEffect(() => {
-    if (active.current) applyRef.current()
-  }, deps)
-}
+import { useEffect, useState } from 'react'
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -56,11 +21,11 @@ export function hasWebGL() {
 
 const BASE = import.meta.env.BASE_URL
 const LOCAL_STILL = `${BASE}stills/master.jpg`
-// Phones get the smaller copy of the NASA frame.
-const DEFAULT_WIDTH = window.innerWidth < 800 ? 1000 : 2000
-const DEFAULT_STILL = `${BASE}media/launch-${DEFAULT_WIDTH}.jpg`
+// Phones get the smaller copy of the Dune artwork.
+const DEFAULT_WIDTH = window.innerWidth < 800 ? 1200 : 2400
+const DEFAULT_STILL = `${BASE}media/dune-${DEFAULT_WIDTH}.webp`
 
-/** Uses a still you dropped into public/stills/ if there is one, otherwise the NASA photo. */
+/** Uses a still you dropped into public/stills/ if there is one, otherwise the Dune artwork. */
 export function useMasterImage() {
   const [still, setStill] = useState({ src: DEFAULT_STILL, local: false, width: DEFAULT_WIDTH })
   useEffect(() => {

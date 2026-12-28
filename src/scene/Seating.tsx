@@ -3,20 +3,13 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Instances, type Placement } from './Instances'
 
-import { ROWS, ROW_SPACING, ROW_RISE, SEAT_PITCH, rowZ, rowY, rowYaw } from './rows'
+import { ROWS, AISLE, AISLE_X, pitch, rowZ, rowY, seatBlocks, labels } from './rows'
 
-const HALF_RISE = ROW_RISE / 2
-const RISER_FRONT = 1
-const RISER_HALF_W = 12.3
-const RISER_SEGMENTS = 28
-const ARM_HALF = SEAT_PITCH / 2
-const CENTER_COUNT = 12
-const SIDE_COUNT = 7
-const SIDE_INNER_X = 6.71
-
-/** Aisles centered around x = ±5.5 between block end panels. */
-const AISLE_HALF_W = 0.82
-const AISLE_CENTERS = [-5.5, 5.5] as const
+const AISLE_HALF_W = AISLE / 2
+const AISLE_CENTERS = [-AISLE_X, AISLE_X]
+// The cross aisle is level with J. Keep the riser just behind the H headrests.
+const front = (r: number) => rowZ(r) - (labels[r] === 'J' ? 1.4 : r === ROWS - 1 ? 1 : 0.56)
+const tread = (r: number) => (front(r + 1) - front(r)) / 2
 
 const RECLINE = 0.23
 const BACK_W = 0.58
@@ -30,89 +23,39 @@ function seededUnit(n: number): number {
   return s - Math.floor(s)
 }
 
-function buildBlockXs(): number[][] {
-  const center: number[] = []
-  for (let i = 0; i < CENTER_COUNT; i++) {
-    center.push((i - (CENTER_COUNT - 1) / 2) * SEAT_PITCH)
-  }
-  const right: number[] = []
-  const left: number[] = []
-  for (let i = 0; i < SIDE_COUNT; i++) {
-    const x = SIDE_INNER_X + i * SEAT_PITCH
-    right.push(x)
-    left.push(-x)
-  }
-  return [left.reverse(), center, right]
-}
-
 export function seatingLayout() {
-  const blocks = buildBlockXs()
-  const seats: Placement[] = []
-  const arms: Placement[] = []
-  const endPanels: Placement[] = []
-  const steps: Placement[] = []
-
-  for (let row = 0; row < ROWS; row++) {
-    const y = rowY(row)
-    blocks.forEach((xs, bIdx) => {
-      xs.forEach((x, sIdx) => {
-        const idx = row * 40 + bIdx * 14 + sIdx
-        seats.push({
-          x,
-          y,
-          z: rowZ(row, x),
-          yaw: rowYaw(x),
-          tint: 0.91 + seededUnit(idx) * 0.16,
-        })
-      })
-
-      for (let i = 0; i <= xs.length; i++) {
-        const x = i === 0 ? xs[0] - ARM_HALF : xs[i - 1] + ARM_HALF
-        arms.push({ x, y, z: rowZ(row, x), yaw: rowYaw(x) })
+  const seats: Placement[] = [], arms: Placement[] = [], endPanels: Placement[] = [], steps: Placement[] = []
+  for (let r = 0; r < ROWS; r++) {
+    const y = rowY(r), z = rowZ(r)
+    for (const xs of seatBlocks(r)) {
+      for (const x of xs) {
+        seats.push({ x, y, z, tint: 0.91 + seededUnit(seats.length) * 0.16,
+          scale: r === ROWS - 1 ? [1.47, 1, 1.3] : [1, 1, 1] })
       }
-
-      const startX = xs[0] - ARM_HALF
-      const endX = xs[xs.length - 1] + ARM_HALF
-      endPanels.push({ x: startX, y, z: rowZ(row, startX), yaw: rowYaw(startX) })
-      endPanels.push({ x: endX, y, z: rowZ(row, endX), yaw: rowYaw(endX) })
-    })
-
-    for (const ax of AISLE_CENTERS) {
-      const zLand = rowZ(row, ax) - RISER_FRONT
-      const yaw = rowYaw(ax)
-      steps.push({ x: ax, y, z: zLand, yaw })
-      if (row < ROWS - 1) {
-        steps.push({ x: ax, y: y + HALF_RISE, z: zLand + 1, yaw })
+      for (let n = 0; n <= xs.length; n++) {
+        const x = xs[0] - (n - 0.5) * pitch(r)
+        arms.push({ x, y, z })
+        if (!n || n === xs.length) endPanels.push({ x, y, z })
       }
     }
+    for (const x of AISLE_CENTERS) {
+      steps.push({ x, y, z: front(r) })
+      if (r < ROWS - 1) steps.push({ x, y: (y + rowY(r + 1)) / 2, z: front(r) + tread(r) })
+    }
   }
-
   return { seats, arms, endPanels, steps }
 }
 
-// Bend the tread and its supporting face along exactly the same arc as
-// the seats. The intermediate half-steps only span the two aisles.
 function buildRisersGeometry() {
   const slabs: THREE.BoxGeometry[] = []
-  function slab(row: number, x: number, width: number, segments: number, half: boolean) {
-    const top = rowY(row) + (half ? HALF_RISE : 0)
-    const base = half ? rowY(row) - 0.01 : -0.05
-    const depth = half ? ROW_SPACING / 2 : ROW_SPACING
-    const geometry = new THREE.BoxGeometry(width, top - base, depth, segments)
-    geometry.translate(x, (top + base) / 2, half ? depth / 2 : 0)
-    const { position, uv } = geometry.attributes
-    for (let i = 0; i < position.count; i++) {
-      const px = position.getX(i)
-      position.setZ(i, position.getZ(i) + rowZ(row, px))
-      uv.setX(i, uv.getX(i) * width / 2)
-    }
-    geometry.computeVertexNormals()
-    slabs.push(geometry)
-  }
-  for (let row = 0; row < ROWS; row++) {
-    slab(row, 0, RISER_HALF_W * 2, RISER_SEGMENTS, false)
-    if (row < ROWS - 1) {
-      for (const x of AISLE_CENTERS) slab(row, x, AISLE_HALF_W * 2, 3, true)
+  for (let r = 0; r < ROWS; r++) {
+    const y = rowY(r), start = front(r)
+    const depth = (r === ROWS - 1 ? 23 : front(r + 1)) - start
+    slabs.push(new THREE.BoxGeometry(22.8, y + 0.05, depth).translate(0, (y - 0.05) / 2, start + depth / 2))
+    if (r === ROWS - 1) continue
+    const rise = (rowY(r + 1) - y) / 2
+    for (const x of AISLE_CENTERS) {
+      slabs.push(new THREE.BoxGeometry(AISLE, rise, tread(r)).translate(x, y + rise / 2, start + 1.5 * tread(r)))
     }
   }
   return mergeGeometries(slabs)
@@ -263,8 +206,8 @@ function makeFabricTexture(): THREE.CanvasTexture {
   const grad = g.createLinearGradient(0, size, 0, 0)
   grad.addColorStop(0, '#190b0e')
   grad.addColorStop(0.35, '#300e12')
-  grad.addColorStop(0.75, '#481917')
-  grad.addColorStop(1, '#6a2620')
+  grad.addColorStop(0.75, '#882635')
+  grad.addColorStop(1, '#bc4044')
   g.fillStyle = grad
   g.fillRect(0, 0, size, size)
 
@@ -299,7 +242,7 @@ function makeCarpetTexture(): THREE.CanvasTexture {
   c.height = size
   const g = c.getContext('2d')!
 
-  g.fillStyle = '#181114'
+  g.fillStyle = '#551426'
   g.fillRect(0, 0, size, size)
 
   // Subtle woven dark wool cinema carpet texture
@@ -366,6 +309,8 @@ export function Seating() {
     cushion: buildCushionGeometry(),
     back: buildBackGeometry(),
     welt: buildWeltGeometry(),
+    head: new THREE.BoxGeometry(0.49, 0.21, 0.14).translate(0, 1, 0.245),
+    cup: new THREE.CylinderGeometry(0.049, 0.043, 0.025, 12).translate(0, 0.637, -0.145),
     arm: buildArmrestGeometry(),
     end: buildEndPanelGeometry(),
     nosing: new THREE.BoxGeometry(AISLE_HALF_W * 2 - 0.04, 0.022, 0.075).translate(0, 0.008, 0.036),
@@ -378,10 +323,22 @@ export function Seating() {
   }, [assets])
 
   const fabric = <meshStandardMaterial map={assets.fabric} emissive="white" emissiveMap={assets.fabric}
-    emissiveIntensity={0.095} roughness={0.84} metalness={0.04} />
+    emissiveIntensity={0.24} roughness={0.84} metalness={0.04} />
   const wood = <meshStandardMaterial color="#2e1a15" roughness={0.72} metalness={0.1} />
   return (
     <group name="seating">
+      <group position={[0, rowY(ROWS - 1), front(ROWS - 1)]}>
+        <mesh position={[-1.4, 0.78, 0]}>
+          <boxGeometry args={[13.2, 0.045, 0.045]} />
+          <meshStandardMaterial color="#b59f8a" metalness={0.55} />
+        </mesh>
+        {[5.18, 1.88, -1.42, -4.72, -7.98].map(x => (
+          <mesh key={x} position={[x, 0.39, 0]}>
+            <boxGeometry args={[0.04, 0.78, 0.04]} />
+            <meshStandardMaterial color="#88705f" />
+          </mesh>
+        ))}
+      </group>
       <mesh geometry={assets.risers}>
         <meshStandardMaterial map={assets.carpet} roughness={0.96} />
       </mesh>
@@ -400,6 +357,14 @@ export function Seating() {
       <Instances items={seats}>
         <primitive object={assets.welt} attach="geometry" />
         <meshStandardMaterial color="#894738" emissive="#782f20" emissiveIntensity={0.16} roughness={0.45} metalness={0.14} />
+      </Instances>
+      <Instances items={seats}>
+        <primitive object={assets.head} attach="geometry" />
+        <meshStandardMaterial color="#992737" roughness={0.68} />
+      </Instances>
+      <Instances items={arms}>
+        <primitive object={assets.cup} attach="geometry" />
+        <meshStandardMaterial color="#110f12" roughness={0.35} />
       </Instances>
       <Instances items={arms}>
         <primitive object={assets.arm} attach="geometry" />

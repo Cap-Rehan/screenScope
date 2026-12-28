@@ -1,37 +1,18 @@
+import { bendScreen, SEGMENTS } from './screenCurve'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { fitFrame, MASTER_RATIO } from '../lib/geometry'
-import { seatFov } from './rows'
-import { SoundField } from './SoundField'
-import { FOV, SCREEN_W, boothView, screenCentreY, screenHeight, shotFor, stage, subscribeStage, type Shot } from './state'
+import { MASTER_RATIO } from '../lib/geometry'
+import { seatEye, seatFov } from './rows'
+import { CEILING_Y, LENS_Y, PRIYA_HEIGHT, SCREEN_W, cameraSeat, screenCentre, stage, subscribeStage } from './state'
 import { Architecture } from './Architecture'
 import { Seating } from './Seating'
-import { LENS_Y, LENS_Z, Projection, type ProjectionState } from './Projection'
-import { useShots } from './useShots'
+import { LENS_Z, Projection, type ProjectionState } from './Projection'
 
-const SCREEN_WHITE = new THREE.Color('#F3EEE4')
-const ROOM_W = 26
-const ROOM_D = 38
-const HOUSE = new THREE.Color('#ffd2a4')
-
-const GUIDE_RATIOS = [1.9, 2.39]
-const KINGFISHER_RATIO = 1600 / 1148
+const SCREEN_WHITE = new THREE.Color("#F3EEE4")
+const ROOM_W = 23
+const ROOM_D = 23
 const smooth = (x: number) => x * x * (3 - 2 * x)
-
-function lerpShot(a: Shot, b: Shot, k: number): Shot {
-  const l = (x: number, y: number) => x + (y - x) * k
-  return {
-    pos: [l(a.pos[0], b.pos[0]), l(a.pos[1], b.pos[1]), l(a.pos[2], b.pos[2])],
-    look: [l(a.look[0], b.look[0]), l(a.look[1], b.look[1]), l(a.look[2], b.look[2])],
-    light: l(a.light, b.light),
-    image: l(a.image, b.image),
-    seats: l(a.seats, b.seats),
-    speakers: l(a.speakers, b.speakers),
-    seated: l(a.seated ?? 0, b.seated ?? 0),
-    chart: l(a.chart ?? 0, b.chart ?? 0),
-  }
-}
 
 // Sample the decoded still once, including custom master photos. Preserve
 // the hue of reflected light without letting the darkest exposures black it out.
@@ -61,37 +42,11 @@ function radialTexture(edge: string) {
   return new THREE.CanvasTexture(c)
 }
 
-// Fade all the parts of a static assembly together without traversing the
-// geometry on every frame. Keep solid parts opaque outside transitions.
-function fade(group: THREE.Group, amount: number) {
-  const materials = group.userData.materials ??= new Map<THREE.Material, { opacity: number; transparent: boolean }>()
-  if (!materials.size) {
-    group.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        const m = child.material
-        materials.set(m, { opacity: m.opacity, transparent: m.transparent })
-      }
-    })
-  }
-  group.visible = amount > 0.015
-  if (!group.visible || group.userData.amount === amount) return
-  group.userData.amount = amount
-  for (const [material, base] of materials) {
-    material.opacity = base.opacity * amount
-    const transparent = base.transparent || amount < 0.995
-    if (material.transparent !== transparent) {
-      material.transparent = transparent
-      material.needsUpdate = true // Three compiles opaque shaders with alpha fixed to one.
-    }
-  }
-}
-
 function Theater({ src }: { src: string }) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const setDpr = useThree((state) => state.setDpr)
-  const timeline = useShots()
   useEffect(() => subscribeStage(invalidate), [invalidate])
   useEffect(() => {
     // Limit supersampling to ~3 MP without downsampling below CSS resolution.
@@ -100,79 +55,26 @@ function Theater({ src }: { src: string }) {
   }, [size.width, size.height, setDpr])
   const picture = useLoader(THREE.TextureLoader, src)
   picture.colorSpace = THREE.SRGBColorSpace
-  // Up close (the pixels dive) show the photo's real pixels as hard squares, not a blur.
-  picture.magFilter = THREE.NearestFilter
-
-  // Damped values the scene actually renders.
-  const live = useRef({
-    first: true, seated: 0, booth: 0, position: new THREE.Vector3(), chart: 0, guides: 0, personScale: 1,
-    ratio: stage.screenRatio, frame: stage.frameRatio, beams: stage.beams,
-    shot: { light: 1, image: 0, seats: 1, speakers: 0 },
-    look: new THREE.Vector3(0, 8.5, 0),
-  })
-
-  const refs = {
-    surface: useRef<THREE.Mesh>(null),
-    image: useRef<THREE.Mesh>(null),
-    blank: useRef<THREE.Mesh>(null),
-    chart: useRef<THREE.Mesh>(null),
-    architecture: useRef<THREE.Group>(null),
-    seats: useRef<THREE.Group>(null),
-    person: useRef<THREE.Mesh>(null),
-    guides: [useRef<THREE.LineLoop>(null), useRef<THREE.LineLoop>(null)],
-  }
-
-  // Mirror a half silhouette, feet at y=0 and crown at 1.8 m.
-  const person = useMemo(() => {
-    const half = [[0, 1.8], [.08, 1.77], [.1, 1.66], [.06, 1.55], [.21, 1.47], [.26, .85],
-      [.21, .83], [.15, 1.21], [.17, .87], [.14, .07], [.2, 0], [.05, 0], [0, .76]]
-    const outline = half.concat(half.slice(1, -1).reverse().map(([x, y]) => [-x, y]))
-    return new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))
-  }, [])
+  const live = useRef({ first: true, opening: stage.opening, overview: 0, position: new THREE.Vector3() })
+  const surface = useRef<THREE.Mesh>(null)
+  const marker = useRef<THREE.Mesh>(null)
   const dot = useMemo(() => radialTexture('transparent'), [])
-  const screenFalloff = useMemo(() => radialTexture('#e7dfd4'), [])
-  const reflected = useMemo(() => bounceColour(picture.image as HTMLImageElement), [picture])
-  const birdColour = useMemo(() => new THREE.Color(), [])
   const projection = useMemo<ProjectionState>(() => ({
-    height: 0, widthLit: 0, heightLit: 0, dual: 0, light: 0,
-    colour: new THREE.Color(), room: 0, overhead: 0,
-  }), [])
-  useEffect(() => () => {
-    dot.dispose()
-    screenFalloff.dispose()
-  }, [dot, screenFalloff])
-
-  // Reuse the lazy HTML comparison image. A later chapter must never suspend
-  // the entire auditorium while its texture downloads.
-  const chartTex = useMemo(() => new THREE.Texture(), [])
+    curve: 1, height: PRIYA_HEIGHT, widthLit: SCREEN_W, heightLit: PRIYA_HEIGHT,
+    light: 0.9, dual: 0, colour: bounceColour(picture.image as HTMLImageElement), room: 1, overhead: 0,
+  }), [picture])
   useEffect(() => {
-    const img = document.querySelector<HTMLImageElement>('[data-colour-texture]')
-    if (!img) return
-    const ready = () => {
-      birdColour.copy(bounceColour(img))
-      chartTex.image = img
-      chartTex.colorSpace = THREE.SRGBColorSpace
-      chartTex.needsUpdate = true
-      invalidate()
-    }
-    if (img.naturalWidth) ready()
-    else img.addEventListener('load', ready)
-    return () => {
-      img.removeEventListener('load', ready)
-      chartTex.dispose()
-    }
-  }, [chartTex, birdColour, invalidate])
-  const unitRect = useMemo(
-    () => new THREE.BufferGeometry().setFromPoints([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, y]) => new THREE.Vector3(x, y, 0))),
-    [],
-  )
-  const imageMat = useMemo(() => new THREE.MeshBasicMaterial({ map: picture, transparent: true }), [picture])
+    picture.repeat.y = MASTER_RATIO * PRIYA_HEIGHT / SCREEN_W
+    picture.offset.y = (1 - picture.repeat.y) / 2
+    invalidate()
+  }, [picture, invalidate])
+  useEffect(() => () => dot.dispose(), [dot])
 
   const dustCount = size.width < 700 ? 220 : 520
   const dust = useMemo(() => {
     const pos = new Float32Array(dustCount * 3)
     for (let i = 0; i < dustCount; i++) {
-      pos.set([(Math.random() - 0.5) * 22, 1 + Math.random() * 15, 1 + Math.random() * (ROOM_D - 2)], i * 3)
+      pos.set([(Math.random() - 0.5) * 22, 1 + Math.random() * (CEILING_Y - 1), 1 + Math.random() * (ROOM_D - 2)], i * 3)
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -182,135 +84,39 @@ function Theater({ src }: { src: string }) {
 
 
   useFrame((state, delta) => {
-    const { t: progress, chapters, stacked, closing } = timeline.current
-    if (!chapters.length) return
     const L = live.current
+    if (L.first) bendScreen(surface.current!, 1)
     const reduced = stage.reduced
-    const aspect = size.width / size.height
-    const dt = Math.min(delta, 0.1) // The first delta after idle includes time spent asleep.
+    const snap = reduced || L.first || L.opening !== stage.opening
+    L.opening = stage.opening
+    const dt = Math.min(delta, 0.1)
     let moving = false
     const damp = (from: number, to: number, speed: number) => {
-      if (reduced || L.first || speed === Infinity || Math.abs(to - from) < 0.0001) return to
+      if (snap || Math.abs(to - from) < 0.0001) return to
       moving = true
       return THREE.MathUtils.damp(from, to, speed, dt)
     }
-
-    const k = 5
-    L.ratio = damp(L.ratio, stage.screenRatio, k)
-    L.frame = damp(L.frame, stage.frameRatio, k)
-    L.beams = damp(L.beams, stage.beams, k)
-
-    const t = reduced ? Math.round(progress) : progress
-    const i = Math.floor(t)
-    const active = chapters[Math.round(t)].name
-    const shot = (index: number) => shotFor(chapters[index].name, stage, { aspect, stacked, slot: chapters[index].slot, closing: reduced ? Math.round(closing) : smooth(closing) })
-    const target = t === i ? shot(i) : lerpShot(shot(i), shot(i + 1), smooth(t - i))
-    // GSAP already eases the opening. A second spring would keep the
-    // camera drifting after the lamp and shutters have settled.
-    const ck = active === 'hook' && t === 0 ? Infinity : 3.2
-    // Widen the lens once on entering the seating demo. Keep it fixed
-    // across rows and shift the horizon above the control strip.
-    const seated = damp(L.seated, target.seated ?? 0, 6)
-    if (seated || L.seated) {
-      L.seated = seated
-      camera.fov = THREE.MathUtils.lerp(FOV, seatFov(aspect), seated)
-      if (seated) camera.setViewOffset(size.width, size.height, 0, size.height * 0.2 * seated, size.width, size.height)
-      else camera.clearViewOffset()
-    }
-    const travel = target.seated === 1 ? 8 : ck
-    L.position.set(damp(L.position.x, target.pos[0], travel), damp(L.position.y, target.pos[1], travel), damp(L.position.z, target.pos[2], travel))
-    L.look.set(damp(L.look.x, target.look[0], travel), damp(L.look.y, target.look[1], travel), damp(L.look.z, target.look[2], travel))
+    const [x, y, z] = cameraSeat(stage)
+    camera.fov = seatFov(size.width / size.height)
+    camera.updateProjectionMatrix()
+    L.position.set(damp(L.position.x, x, 8), damp(L.position.y, y, 8), damp(L.position.z, z, 8))
     camera.position.copy(L.position)
-    camera.lookAt(L.look)
-    // Rotate about the vertical axis. Blending the forward and reverse
-    // look targets directly would pass through the camera and flip the view.
-    const imax = chapters[i].name === 'imax' ? 1 - smooth(t - i)
-      : chapters[i + 1]?.name === 'imax' ? smooth(t - i) : 0
-    L.booth = damp(L.booth, stage.booth ? imax : 0, 6)
-    if (L.booth > 0) {
-      const { pos } = boothView({ aspect, stacked, slot: chapters.find(ch => ch.name === 'imax')?.slot })
-      const turn = smooth(L.booth)
+    camera.lookAt(0, screenCentre, 0)
+    // Sweep above the seats and turn to face the audience from the screen.
+    L.overview = damp(L.overview, stage.overview && !stage.opening ? 1 : 0, 6)
+    if (L.overview > 0) {
+      const turn = smooth(L.overview)
       const mix = THREE.MathUtils.lerp
-      camera.position.set(mix(L.position.x, pos[0], turn), mix(L.position.y, pos[1], turn), mix(L.position.z, pos[2], turn))
+      camera.position.set(mix(L.position.x, 0, turn),
+        mix(L.position.y, 10, turn) + 3 * Math.sin(Math.PI * turn), mix(L.position.z, 0.25, turn))
       camera.rotation.reorder('YXZ')
-      camera.rotation.set(camera.rotation.x * (1 - turn), mix(camera.rotation.y, Math.PI, turn), 0, 'YXZ')
+      camera.rotation.set(mix(camera.rotation.x, -0.47, turn), mix(camera.rotation.y, -Math.PI, turn), 0, 'YXZ')
     }
-    for (const key of ['light', 'image', 'seats', 'speakers'] as const) L.shot[key] = damp(L.shot[key], target[key], ck)
-    L.chart = damp(L.chart, chartTex.image ? target.chart ?? 0 : 0, ck)
-
-    const light = L.shot.light * stage.ignite
-    const aperture = active === 'hook' && !reduced ? Math.max(0.001, stage.aperture) : 1
-    const H = screenHeight(L.ratio)
-    const cy = screenCentreY(L.ratio)
-
-    // Screen surface (dark where nothing is projected) and the lit image inside it.
-    refs.surface.current!.scale.set(SCREEN_W, H, 1)
-    refs.surface.current!.position.y = cy
-    const fit = fitFrame(L.frame, L.ratio)
-    const iw = SCREEN_W * fit.w
-    const ih = H * fit.h * aperture
-    for (const m of [refs.image.current!, refs.blank.current!]) {
-      m.scale.set(iw, ih, 1)
-      m.position.y = cy
+    marker.current!.visible = L.overview > 0.9
+    if (marker.current!.visible) {
+      const [x, y, z] = seatEye(stage.row, stage.seat)
+      marker.current!.position.set(x, y + 0.26, z)
     }
-    // A screen taller than the master (e.g. BFI) needs a horizontal crop.
-    const rep = Math.min(1, MASTER_RATIO / L.frame)
-    const width = Math.min(1, L.frame / MASTER_RATIO)
-    picture.repeat.set(width, rep)
-    picture.offset.set((1 - width) / 2, (1 - rep) / 2)
-    imageMat.color.setScalar(light)
-    imageMat.opacity = L.shot.image * (1 - L.chart)
-    refs.image.current!.visible = imageMat.opacity > 0.001
-    const chart = refs.chart.current!
-    chart.visible = L.chart > 0.01
-    // Fit the photo inside the screen without stretching it.
-    const chartFit = fitFrame(KINGFISHER_RATIO, L.ratio)
-    chart.scale.set(SCREEN_W * chartFit.w, H * chartFit.h, 1)
-    chart.position.y = cy
-    const chartMat = chart.material as THREE.MeshBasicMaterial
-    chartMat.opacity = L.chart
-    chartMat.color.setScalar(light)
-    const blankMat = refs.blank.current!.material as THREE.MeshBasicMaterial
-    blankMat.color.copy(SCREEN_WHITE).multiplyScalar(1.05 * light)
-    blankMat.opacity = 1 - L.shot.image
-    refs.blank.current!.visible = blankMat.opacity > 0.001
-
-    // Frame lines: where 1.90 and 2.39 versions sit inside the 1.43 picture, cut from the centre.
-    L.guides = damp(L.guides, stage.guides && active === 'frame' ? 1 : 0, k)
-    GUIDE_RATIOS.forEach((r, n) => {
-      const g = refs.guides[n].current!
-      g.visible = L.guides > 0.01
-      g.scale.set(iw, (ih * L.frame) / r, 1)
-      g.position.y = cy
-      ;(g.material as THREE.LineBasicMaterial).opacity = L.guides
-    })
-
-    projection.height = H
-    projection.widthLit = THREE.MathUtils.lerp(iw, SCREEN_W * chartFit.w, L.chart)
-    projection.heightLit = THREE.MathUtils.lerp(ih, H * chartFit.h, L.chart)
-    projection.light = light
-    projection.dual = L.beams - 1
-    projection.colour.copy(HOUSE).lerp(reflected, L.shot.image).lerp(birdColour, L.chart)
-    projection.room = Math.max(L.shot.seats, smooth(L.booth))
-    projection.overhead = L.shot.speakers
-    // The overhead camera can be 160 m above the room on narrow screens.
-    // Move the fog with it so the acoustic plan stays legible.
-    const fog = state.scene.fog as THREE.Fog
-    fog.near = 60 + 125 * projection.overhead
-    fog.far = fog.near + 110
-
-    // The person keeps 1.8 m against the real width of the screen picked in the scale section.
-    const metres = active === 'scale' ? stage.screenMetres : SCREEN_W
-    L.personScale = damp(L.personScale, SCREEN_W / metres, k)
-    refs.person.current!.scale.setScalar(L.personScale)
-    refs.person.current!.visible = active === 'scale'
-
-    // Clear the rake before the camera drops into the rows on the way to a flat demo.
-    const room = THREE.MathUtils.smoothstep(projection.room, 0.35, 1)
-    fade(refs.seats.current!, room)
-    // Leave the roof open for the overhead sound plan.
-    fade(refs.architecture.current!, room * (1 - L.shot.speakers))
-
     // Dust: drifts upward; brighter near the beam axis.
     const pts = dust.attributes.position as THREE.BufferAttribute
     const col = dust.attributes.color as THREE.BufferAttribute
@@ -319,16 +125,16 @@ function Theater({ src }: { src: string }) {
       let y = pts.getY(n)
       if (!reduced) {
         y += dt * 0.18
-        if (y > 16) y = 1
+        if (y > CEILING_Y) y = 1
         pts.setY(n, y)
         pts.setX(n, pts.getX(n) + Math.sin(time * 0.3 + n) * dt * 0.05)
       }
       // The dust shares the same expanding rectangular footprint as the lens.
       const t = 1 - pts.getZ(n) / LENS_Z
       const x = Math.abs(pts.getX(n)) - 0.95 * projection.dual * (1 - t)
-      const dy = y - THREE.MathUtils.lerp(LENS_Y, cy, t)
+      const dy = y - THREE.MathUtils.lerp(LENS_Y, screenCentre, t)
       const radius = Math.max(Math.abs(x) / projection.widthLit, Math.abs(dy) / projection.heightLit) * 2 / t
-      const lit = (1 - THREE.MathUtils.smoothstep(radius, 0.25, 1)) * light
+      const lit = (1 - THREE.MathUtils.smoothstep(radius, 0.25, 1)) * projection.light
       const tint = projection.colour
       col.setXYZ(n, tint.r * lit, tint.g * lit, tint.b * lit)
     }
@@ -345,48 +151,34 @@ function Theater({ src }: { src: string }) {
       <color attach="background" args={['#000000']} />
       <fog attach="fog" args={['#000000', 60, 170]} />
       <Projection state={projection} />
-      <group ref={refs.architecture}><Architecture /></group>
-      <group ref={refs.seats}><Seating /></group>
+      <group>
+        <Architecture />
+        <mesh position={[0, CEILING_Y / 2, ROOM_D + 0.1]} rotation-y={Math.PI}>
+          <planeGeometry args={[ROOM_W, CEILING_Y]} />
+          <meshStandardMaterial color="#19151c" />
+        </mesh>
+      </group>
+      <Seating />
+
+      <mesh ref={marker} rotation-x={Math.PI} visible={false}>
+        <coneGeometry args={[0.24, 0.44, 12]} />
+        <meshBasicMaterial color="#ffcb56" />
+      </mesh>
 
       {/* Room */}
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.01, ROOM_D / 2]}>
         <planeGeometry args={[ROOM_W, ROOM_D + 2]} />
         <meshLambertMaterial color="#120e0b" />
       </mesh>
-      <mesh position={[0, 9, -0.8]}>
-        <planeGeometry args={[ROOM_W, 18]} />
+      <mesh position={[0, CEILING_Y / 2, -0.8]}>
+        <planeGeometry args={[ROOM_W, CEILING_Y]} />
         <meshLambertMaterial color="#0b0807" />
       </mesh>
 
-      {/* Screen */}
-      <mesh ref={refs.surface} position={[0, 10, 0]}>
-        <planeGeometry />
-        <meshBasicMaterial color="#0c0a0b" />
+      <mesh position={[0, screenCentre, 0.02]} ref={surface}>
+        <planeGeometry args={[SCREEN_W, PRIYA_HEIGHT, SEGMENTS]} />
+        <meshBasicMaterial map={picture} color="#f4f4f4" />
       </mesh>
-      <mesh ref={refs.image} position={[0, 10, 0.02]} material={imageMat}>
-        <planeGeometry />
-      </mesh>
-      <mesh ref={refs.chart} position={[0, 10, 0.045]} visible={false}>
-        <planeGeometry />
-        <meshBasicMaterial map={chartTex} transparent />
-      </mesh>
-      <mesh ref={refs.blank} position={[0, 10, 0.03]}>
-        <planeGeometry />
-        <meshBasicMaterial map={screenFalloff} transparent />
-      </mesh>
-      {GUIDE_RATIOS.map((r, n) => (
-        <lineLoop key={r} ref={refs.guides[n]} geometry={unitRect} position-z={0.06}>
-          <lineBasicMaterial color={n === 0 ? '#F3EEE4' : '#FFA531'} transparent />
-        </lineLoop>
-      ))}
-      {/* A person, for scale */}
-      <mesh ref={refs.person} position={[6, 0, 0.08]}>
-        <shapeGeometry args={[person]} />
-        <meshBasicMaterial color="#ffebca" />
-      </mesh>
-
-      <SoundField projection={projection} />
-
       <points geometry={dust}>
         <pointsMaterial map={dot} vertexColors size={0.095} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
       </points>
@@ -397,7 +189,7 @@ function Theater({ src }: { src: string }) {
 export default function Stage({ src }: { src: string }) {
   return (
     <div className="stage" aria-hidden="true">
-      <Canvas flat frameloop="demand" camera={{ fov: FOV, near: 0.1, far: 200, position: [0, 10.5, 37] }} dpr={1} gl={{ antialias: true }}>
+      <Canvas flat frameloop="demand" camera={{ fov: 60, near: 0.1, far: 200, position: [0, 10.5, 37] }} dpr={1} gl={{ antialias: true }}>
         <Suspense fallback={null}>
           <Theater src={src} />
         </Suspense>

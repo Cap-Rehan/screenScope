@@ -1,13 +1,14 @@
+import { bendScreen, SEGMENTS } from './screenCurve'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { SCREEN_W, SCREEN_BOTTOM } from './state'
+import { LENS_Y, SCREEN_W, SCREEN_BOTTOM } from './state'
 
-export const LENS_Y = 14
-export const LENS_Z = 37
+export const LENS_Z = 23
 
 // Mutated once per rendered frame by the camera controller, before this pass.
 export type ProjectionState = {
+  curve: number
   height: number
   widthLit: number
   heightLit: number
@@ -179,6 +180,9 @@ export function Projection({ state }: { state: ProjectionState }) {
     const y = SCREEN_BOTTOM + height / 2
     frame.current!.position.y = glow.current!.position.y = bounce.current!.position.y = y
     frame.current!.scale.y = height + 0.84
+    for (const part of frame.current!.children) {
+      if (part instanceof THREE.Mesh) bendScreen(part, state.curve)
+    }
     // Velvet shutters track the lit aperture independently of the outer frame.
     const side = SCREEN_W - widthLit > height - heightLit
     const span = (side ? SCREEN_W - widthLit : height - heightLit) / 2
@@ -188,6 +192,7 @@ export function Projection({ state }: { state: ProjectionState }) {
       const offset = (index - 0.5) * ((side ? widthLit : heightLit) + span)
       mask.position.set(side ? offset : 0, side ? y : y + offset, 0.01)
       mask.scale.set(side ? span : SCREEN_W, side ? height : span, 1)
+      if (mask.visible) bendScreen(mask, state.curve)
     })
     glow.current!.scale.set(SCREEN_W + 12, height + 12, 1)
     uniforms.halfSize.value.set(SCREEN_W / 2, height / 2)
@@ -224,17 +229,17 @@ export function Projection({ state }: { state: ProjectionState }) {
       {/* Recessed frame, black velvet surround and a thin bronze reveal. */}
       <group ref={frame}>
         <mesh position-z={-0.39}>
-          <boxGeometry args={[SCREEN_W + 0.92, 1, 0.32]} />
+          <boxGeometry args={[SCREEN_W + 0.92, 1, 0.32, SEGMENTS]} />
           <meshStandardMaterial color="#836143" roughness={0.6} metalness={0.3} />
         </mesh>
         <mesh position-z={-0.15} scale-y={0.99}>
-          <boxGeometry args={[SCREEN_W + 0.78, 1, 0.26]} />
+          <boxGeometry args={[SCREEN_W + 0.78, 1, 0.26, SEGMENTS]} />
           <meshStandardMaterial color="#100e10" roughness={1} />
         </mesh>
       </group>
       {masks.map((ref, i) => (
         <mesh key={i} ref={ref}>
-          <boxGeometry args={[1, 1, 0.012]} />
+          <boxGeometry args={[1, 1, 0.012, SEGMENTS]} />
           <meshStandardMaterial color="#0a080b" roughness={1} />
         </mesh>
       ))}
