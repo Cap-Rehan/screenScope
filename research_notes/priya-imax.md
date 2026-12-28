@@ -24,7 +24,7 @@ Source: user-supplied booking screenshot for Priya IMAX, 29 December 2026, 10:20
 
 The 13 regular rows contain 13 + 20 + 7 × 25 + 4 × 23 = 300 seats. The 14th row, P, shows 14 numbered recliners (03–16) and two accessibility symbols. Counting each symbol as one position gives 316. Do not draw 16 identical recliners or infer the exact accessible furniture from these symbols.
 
-The central 13 columns align despite the changing side blocks. Anchor the camera to the seventh middle seat for comparisons. A07, H12 and N14 isolate row changes across regular seats. P is a separate rear experience. The chart does not establish the screen centre relative to P.
+The central 13 columns align despite the changing side blocks. The supplied booking graphic places the screen midpoint closest to the sixth middle seat, one seat toward lower numbers from the block centre. Use A06, B10, C13–E13, F11–J11 and K13–N13 as estimated screen-axis seats. The one-seat offset is an approximation from the graphic. P is a separate rear experience. The chart does not establish the screen centre relative to P.
 
 J's side sections are marked Xtra Legroom. Its middle seats are Picture Perfect, as are the middle seats of G, H, K and L. Place a normal-width cross aisle immediately in front of J, between H and J, based on the visitor’s recollection and the side photo. Its width is unmeasured. Pricing headings create vertical gaps throughout the chart, so they cannot locate or size physical walkways on their own.
 
@@ -45,7 +45,7 @@ J's side sections are marked Xtra Legroom. Its middle seats are Picture Perfect,
 | J16 | Ninth row, four seats left of block centre facing the screen | The Odyssey felt slightly less immersive. |
 | H12 | Eighth row, block centre, just ahead of the walkway | Candidate for a balance of comfort and immersion. The visitor has not reported a viewing here. |
 
-Use F11 and J16 as qualitative references. The film and lateral position changed as well as the row, so these visits cannot determine a slope or viewing angle. Compare F12, G12, H12 and J12 with identical imagery, lens and seated eye height above each tier. Check how much of the view the screen fills and the angle up to its centre. Then compare F11 and J16 to their respective centre seats to isolate the effect of sitting off axis.
+Use F11 and J16 as qualitative references. The film and lateral position changed as well as the row, so these visits cannot determine a slope or viewing angle. Compare F11, G11, H11 and J11 with identical imagery, lens and seated eye height above each tier. Check how much of the view the screen fills and the angle up to its centre. Then compare F11 and J16 to their respective centre seats to isolate the effect of sitting off axis.
 
 ## Geometry and camera checks
 
@@ -57,9 +57,9 @@ Use F11 and J16 as qualitative references. The film and lateral position changed
 
 ## Adjustable side profile
 
-Open [the local study](priya-profile.html) and compare F11, H12 and J16. The starting geometry is a test scenario, not a survey. A 7 m front setback and 1 m row pitch keep the regular block compact. A 0.36 m rise gives a 19.8° slope. H to J spans 1.85 m including the row itself and rises 0.52 m. P is 1.6 m behind N and 0.55 m higher. This places P 21.45 m from the screen plane. Rear wall clearance remains unknown.
+Open [the local study](priya-profile.html) and compare F11, H11 and J16. The starting geometry is a test scenario, not a survey. A 7 m front setback and 1 m row pitch keep the regular block compact. A 0.36 m rise gives a 19.8° slope. H to J spans 1.85 m including the row itself and rises 0.52 m. P is 1.6 m behind N and 0.55 m higher. This places P 21.45 m from the screen plane. Rear wall clearance remains unknown.
 
-Assume the lower screen edge is 1.8 m above the front floor and eyes are 1.2 m above each platform. The centre column is aligned to the screen, with 0.62 m between seat centres. The lower-edge check tests the ray at every earlier row against an assumed head top 0.12 m above eye level. This simplified check excludes rails and differences between viewers. N has only about 4 cm to spare at the defaults. Check the rear rows again when the geometry changes.
+Assume the lower screen edge is 1.8 m above the front floor and eyes are 1.2 m above each platform. The H11 column is aligned to the screen, with 0.62 m between seat centres. The lower-edge check tests the ray at every earlier row against an assumed head top 0.12 m above eye level. This simplified check excludes rails and differences between viewers. N has only about 4 cm to spare at the defaults. Check the rear rows again when the geometry changes.
 
 
 ## Screen curvature

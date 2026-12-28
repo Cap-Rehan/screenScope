@@ -3,13 +3,16 @@ import { bendScreen, EDGE_ADVANCE, screenDepth, SEGMENTS } from './screenCurve'
 import { Mesh, PlaneGeometry, PerspectiveCamera, Vector3 } from 'three'
 import { ROWS, seatFov, centreSeat, rowY, rowZ, seatEye, seatsByRow } from './rows'
 import { seatingLayout } from './Seating'
-import { SCREEN_BOTTOM, SCREEN_W, screenCentre, cameraSeat, stage } from './state'
+import { SCREEN_BOTTOM, SCREEN_W, screenCentre, cameraSeat, defaultSeat, stage } from './state'
 
 it('matches the Priya chart and calibrated seats', () => {
   expect(seatsByRow.map(xs => xs.length)).toEqual([13, 20, 25, 25, 25, 23, 23, 23, 23, 25, 25, 25, 25, 14])
   expect(seatingLayout().seats).toHaveLength(314) // two accessible spaces stay open
-  expect(seatEye(5, 11)[0]).toBeCloseTo(0.62)
-  expect(seatEye(8, 16)[0]).toBeCloseTo(-2.48)
+  expect(defaultSeat).toMatchObject({ row: 7, seat: 11 })
+  expect(seatsByRow.map((_, r) => centreSeat(r))).toEqual([6, 10, 13, 13, 13, 11, 11, 11, 11, 13, 13, 13, 13, 8])
+  expect(seatEye(7, 11)[0]).toBeCloseTo(0)
+  expect(seatEye(7, 12)[0]).toBeCloseTo(-0.62)
+  expect(seatEye(8, 16)[0]).toBeCloseTo(-3.1)
   expect(rowZ(8) - rowZ(7)).toBeCloseTo(1.85)
   expect(rowY(8) - rowY(7)).toBeCloseTo(0.52)
   expect(rowZ(13)).toBeCloseTo(21.45)

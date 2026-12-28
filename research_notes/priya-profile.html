@@ -29,15 +29,15 @@ details{border-top:1px solid var(--border,#aaa);margin-top:14px;padding-top:10px
 <small>Side section projects seats onto the room centreline. The lower view faces straight ahead without head tilt. P represents a central rear viewpoint. Seats, railings and people are omitted from the lower view.</small>
 </details>
 <script>
-const el=id=>document.getElementById(id), rows='ABCDEFGHJKLMNP', centres=[7,11,14,14,14,12,12,12,12,14,14,14,14]
+const el=id=>document.getElementById(id), rows='ABCDEFGHJKLMNP', centres=[6,10,13,13,13,11,11,11,11,13,13,13,13]
 const dims=[
  ['Front row distance',7,5,10,.1],['Screen bottom',1.8,1,3,.05],
  ['Regular row spacing',1,.85,1.2,.01],['Regular row rise',.36,.25,.48,.01],
  ['Extra spacing at J',.85,.4,1.4,.05],['Total rise from H to J',.52,.3,.8,.01],
  ['Seated eye height',1.2,1,1.4,.01],['Seat centre spacing',.62,.52,.75,.01],
  ['N to P spacing',1.6,1.3,2.2,.05],['N to P rise',.55,.3,.85,.05]]
-const presets=['A07','F11','G12','H12','J16','N14','P']
-let seat='H12'
+const presets=['A06','F11','G11','H11','H12','J16','N13','P']
+let seat='H11'
 const key=i=>i===13?'P':rows[i]+String(centres[i]).padStart(2,'0')
 el('picks').innerHTML=presets.map(s=>'<button>'+s+'</button>').join('')+'<select aria-label="Central seat by row"><option disabled value="">Centre row</option>'+Array.from(rows,(_,i)=>'<option>'+key(i)+'</option>').join('')+'</select>'
 el('controls').innerHTML=dims.map(([label,v,min,max,step],i)=>`<label>${label} <output id="v${i}"></output><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" id="d${i}"></label>`).join('')
@@ -93,7 +93,7 @@ function draw(){
  <path d="M${upper.concat(lower).join(' L')} Z" fill="url(#light)" stroke="white" stroke-width="2"/>
  <path d="M0 235 H700" stroke="#986039" stroke-width="2" stroke-dasharray="7 5"/>
  <circle cx="${centre[0]}" cy="${centre[1]}" r="6" fill="#492f34"/>`
- el('caption').textContent=(x?Math.abs(x).toFixed(2)+' m '+(x<0?'left':'right')+' of block centre. ':'Centred. ')+(top<0?'Look up to see the top edge. ':'Top edge visible. ')+(left<0||left+w>700?'The screen extends beyond the lens.':'')
+ el('caption').textContent=(x?Math.abs(x).toFixed(2)+' m '+(x<0?'left':'right')+' of estimated screen centre. ':'Centred. ')+(top<0?'Look up to see the top edge. ':'Top edge visible. ')+(left<0||left+w>700?'The screen extends beyond the lens.':'')
  const clearance=Math.min(...tiers.slice(0,i).map(([d,y])=>bottom+(h-bottom)*d/z-y-v[6]-.12))
  if(i)el('caption').textContent+=' Lower edge '+(clearance<0?'blocked by ':'clears heads by ')+Math.abs(clearance*100).toFixed(1)+' cm in section.'
  el('rake').textContent=deg(Math.atan(v[3]/v[2])).toFixed(1)+'° regular slope · '+tiers[13][0].toFixed(2)+' m to P'

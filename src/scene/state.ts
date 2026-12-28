@@ -1,6 +1,7 @@
-import { seatEye } from './rows'
+import { centreSeat, labels, seatEye } from './rows'
 
-export const defaultSeat = { row: 7, seat: 12, overview: false }
+const row = labels.indexOf('H')
+export const defaultSeat = { row, seat: centreSeat(row), overview: false }
 const settings = { ...defaultSeat, opening: true, reduced: false, desktop: false, travel: 0, replay: 0 }
 
 // The opening and seat viewer share one canvas.

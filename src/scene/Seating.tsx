@@ -3,10 +3,10 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Instances, type Placement } from './Instances'
 
-import { ROWS, AISLE, AISLE_X, pitch, rowZ, rowY, seatBlocks, labels } from './rows'
+import { ROWS, AISLE, AISLE_X, BLOCK_X, pitch, rowZ, rowY, seatBlocks, labels } from './rows'
 
 const AISLE_HALF_W = AISLE / 2
-const AISLE_CENTERS = [-AISLE_X, AISLE_X]
+const AISLE_CENTERS = [BLOCK_X - AISLE_X, BLOCK_X + AISLE_X]
 // The cross aisle is level with J. Keep the riser just behind the H headrests.
 const front = (r: number) => rowZ(r) - (labels[r] === 'J' ? 1.4 : r === ROWS - 1 ? 1 : 0.56)
 const tread = (r: number) => (front(r + 1) - front(r)) / 2

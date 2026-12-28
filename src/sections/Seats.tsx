@@ -67,7 +67,7 @@ export default function Seats({ replay }: { replay: number }) {
         <p className="kicker">02 / Priya IMAX · Delhi</p>
         <h2 id="seat-title" className="display">Pick your seat.</h2>
         <div className="presets" role="group" aria-label="Compare seats">
-          {([[0, 7], [5, 11], [7, 12], [8, 16], [13, 8]] as const).map(([r, n]) => (
+          {([[0, centreSeat(0)], [5, 11], [7, centreSeat(7)], [8, 16], [13, 8]] as const).map(([r, n]) => (
             <button key={r} className="chip" type="button" aria-pressed={row === r && seat === n}
               onClick={() => choose(r, n)}>{labels[r]}{String(n).padStart(2, '0')}</button>
           ))}

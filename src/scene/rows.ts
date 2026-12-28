@@ -6,6 +6,9 @@ export const labels = [...blocks.map(([label]) => label), chart.rearRow.label]
 export const ROWS = labels.length
 export const SEAT_PITCH = 0.62
 export const AISLE = 1.3
+// Priya's chart puts the screen axis near H11, one seat before the
+// block midpoint H12. The separate rear recliners aren't in that chart.
+export const BLOCK_X = -SEAT_PITCH
 export const AISLE_X = 6.5 * SEAT_PITCH + AISLE / 2
 const j = labels.indexOf('J')
 const rear = ROWS - 1
@@ -32,7 +35,7 @@ function chartBlocks(r: number) {
 // The chart faces the audience. From a seat looking at the screen, numbers
 // increase toward negative X. Keep the arrays in booking-number order.
 export function seatBlocks(r: number) {
-  return chartBlocks(r).map(block => block.map(x => -x))
+  return chartBlocks(r).map(block => block.map(x => (r === rear ? 0 : BLOCK_X) - x))
 }
 
 export const seatsByRow = labels.map((_, r) => seatBlocks(r).flat())
