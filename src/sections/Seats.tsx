@@ -91,7 +91,7 @@ export default function Seats({ replay }: { replay: number }) {
           aria-valuetext={`Row ${labels[row]}`} onChange={e => choose(+e.target.value)} />
         <div className="row-ends small"><span>Front</span><span>Back</span></div>
         <p className="small" aria-live="polite">{id} · Estimated {distance.toFixed(1)} m back · {angle}° wide</p>
-        <a className="next" href="#screens">Find a screen nearby ↓</a>
+        <a className="next" href="#screens">Find a screen ↓</a>
       </div>
     </section>
   )
