@@ -38,35 +38,65 @@ function Auditorium({ src, onError, desktop }: { src: string; onError: () => voi
     if (desktop) {
       const frame = document.getElementById('frame')!
       const panel = frame.firstElementChild as HTMLElement
+      const picture = panel.querySelector<HTMLElement>('.comparison')!
       const main = document.querySelector('main')!
       host.className = 'canvas-host cinema'
       document.body.prepend(host)
-      const update = () => {
-        const rect = frame.getBoundingClientRect()
-        const { travel } = progress(rect.top, rect.bottom - panel.offsetHeight, innerHeight)
+      // Ease the camera and the HTML dissolve on one clock. Wheel jumps
+      // should not skip the transition, and idle pages need no render loop.
+      let request = 0
+      let previous = 0
+      let target = 0
+      let offset = 0
+      const draw = (now: number) => {
+        const dt = previous ? Math.min(now - previous, 48) : 16
+        previous = now
+        const remaining = target - stage.travel
+        const travel = Math.abs(remaining) < .0005 ? target
+          : stage.travel + remaining * (1 - Math.exp(-dt / 85))
         stage.travel = travel
         stage.opening = travel < 1
         const approach = 1 - Math.abs(travel - 1)
-        const reveal = ease((approach - 0.56) / 0.36)
-        // Hold both images at the same vertical centre during the dissolve.
-        const offset = Math.max(0, rect.top) + Math.min(0, rect.bottom - panel.offsetHeight)
-        panel.style.transform = `translateY(${-offset * ease(approach / 0.56)}px)`
-        panel.style.pointerEvents = reveal < 0.5 ? 'none' : ''
+        const reveal = ease((approach - .52) / .44)
+        panel.style.transform = `translateY(${-offset * ease(approach / .36)}px)`
+        panel.style.pointerEvents = reveal < .5 ? 'none' : ''
         host.style.setProperty('--pan', String(ease(travel)))
+        host.style.setProperty('--wall-fade', String(ease((approach - .25) / .42)))
         main.style.setProperty('--comparison', String(reveal))
-        host.style.opacity = String(1 - reveal)
-        host.style.filter = reveal > 0 && reveal < 1 ? `blur(${12 * reveal}px)` : ''
+        host.style.opacity = String(1 - ease((approach - .72) / .26))
+        request = travel === target ? 0 : requestAnimationFrame(draw)
       }
-      const observer = new ResizeObserver(update)
+      const update = () => {
+        const rect = frame.getBoundingClientRect()
+        const end = rect.bottom - panel.offsetHeight
+        target = progress(rect.top, end, innerHeight).travel
+        offset = Math.max(0, rect.top) + Math.min(0, end)
+        if (!request) {
+          previous = 0
+          request = requestAnimationFrame(draw)
+        }
+      }
+      const measure = () => {
+        stage.frameWidth = picture.offsetWidth / innerWidth
+        stage.frameCentre = (picture.offsetLeft + picture.offsetWidth / 2) / innerWidth
+        stage.frameY = (picture.offsetTop + picture.offsetHeight / 2) / innerHeight
+        update()
+      }
+      const observer = new ResizeObserver(measure)
+      observer.observe(picture)
       observer.observe(frame)
       observer.observe(panel)
       window.addEventListener('scroll', update, { passive: true })
-      window.addEventListener('resize', update)
-      update()
+      window.addEventListener('resize', measure)
+      measure()
+      stage.travel = target
+      stage.opening = target < 1
       return () => {
+        cancelAnimationFrame(request)
+        main.style.removeProperty('--comparison')
         observer.disconnect()
         window.removeEventListener('scroll', update)
-        window.removeEventListener('resize', update)
+        window.removeEventListener('resize', measure)
         host.removeEventListener('webglcontextlost', onError, true)
         panel.style.transform = ''
         panel.style.pointerEvents = ''
@@ -117,6 +147,8 @@ export default function App() {
       const fade = document.body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 430, fill: 'forwards' })
       await fade.finished
       fade.cancel()
+      stage.travel = 0
+      stage.opening = true
       stage.replay++
       document.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650 })
     }

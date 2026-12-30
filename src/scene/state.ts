@@ -2,7 +2,7 @@ import { centreSeat, labels, seatEye } from './rows'
 
 const row = labels.indexOf('H')
 export const defaultSeat = { row, seat: centreSeat(row), overview: false }
-const settings = { ...defaultSeat, opening: true, reduced: false, desktop: false, travel: 0, replay: 0 }
+const settings = { ...defaultSeat, opening: true, reduced: false, desktop: false, travel: 0, frameWidth: .52, frameCentre: .31, frameY: .5, replay: 0 }
 
 // The opening and seat viewer share one canvas.
 // Wake its demand loop only when an input changes.
