@@ -1,3 +1,4 @@
+import { seatLens } from './framing'
 import { ease } from '../lib/desktop'
 import { bendScreen, SEGMENTS } from './screenCurve'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
@@ -93,7 +94,7 @@ function Theater({ src }: { src: string }) {
     const reduced = stage.reduced
     const snap = reduced || L.first || L.opening !== stage.opening
     L.opening = stage.opening
-    const dt = Math.min(delta, 0.1)
+    const dt = delta > 0.18 ? 1 / 60 : Math.min(delta, 0.05)
     let moving = false
     const damp = (from: number, to: number, speed: number) => {
       if (snap || Math.abs(to - from) < 0.0001) return to
@@ -104,8 +105,9 @@ function Theater({ src }: { src: string }) {
     const aspect = size.width / size.height
     const travel = stage.desktop ? stage.travel : 0
     const approach = 1 - Math.abs(travel - 1)
+    const glide = ease(approach / .69)
     const age = now - L.started
-    const ignition = stage.desktop && travel < 0.1 ? ease(age / 1.8) : 1
+    const ignition = stage.desktop ? Math.max(ease(age / 1.8), ease(travel / .55)) : 1
     const aperture = Math.max(0.006, ease((ignition - 0.06) / 0.94))
     if (ignition < 1) moving = true
     projection.light = 0.9 * (0.04 + 0.96 * ease(ignition * 2.5))
@@ -115,35 +117,37 @@ function Theater({ src }: { src: string }) {
     picture.offset.y = (1 - picture.repeat.y) / 2
     const material = surface.current!.material as THREE.MeshBasicMaterial
     material.color.setScalar(0.905 * ease(ignition * 1.6))
-    if (stage.desktop) {
-      // Slide the optical centre across the page as the copy changes sides.
-      const pan = ease(travel / 0.78)
-      const centre = THREE.MathUtils.lerp(0.665, 0.31, pan)
-      const width = THREE.MathUtils.lerp(0.68, 0.62, pan)
-      camera.fov = seatFov(aspect * width)
-      camera.setViewOffset(size.width, size.height, (0.5 - centre) * size.width, 0, size.width, size.height)
-    } else {
-      camera.fov = seatFov(aspect)
-      camera.clearViewOffset()
-    }
     L.position.set(damp(L.position.x, x, 8), damp(L.position.y, y, 8), damp(L.position.z, z, 8))
     camera.position.copy(L.position)
+    const mix = THREE.MathUtils.lerp
     if (stage.desktop) {
-      const mix = THREE.MathUtils.lerp
       camera.position.set(
-        mix(L.position.x, 0, approach) - 2.6 * (1 - ignition),
-        mix(L.position.y, screenCentre, approach) + 3 * (1 - ignition) + 1.3 * Math.sin(Math.PI * approach),
-        mix(L.position.z, 9.2, approach),
+        mix(L.position.x, 0, glide) - 2.6 * (1 - ignition),
+        mix(L.position.y, screenCentre, glide) + 3 * (1 - ignition) + 1.3 * Math.sin(Math.PI * glide),
+        mix(L.position.z, 12, glide),
       )
     }
-    camera.lookAt(0, screenCentre, 0)
+    if (stage.opening) camera.lookAt(0, screenCentre, 0)
     // Sweep above the seats and turn to face the audience from the screen.
-    L.overview = damp(L.overview, stage.overview && !stage.opening ? 1 - approach : 0, 6)
+    L.overview = damp(L.overview, stage.overview && !stage.opening ? 1 - glide : 0, 6)
+    const turn = smooth(L.overview)
+    const seating = stage.opening ? 0 : 1 - turn
+    const lens = !stage.opening ? seatLens(camera, aspect) : null
+    const intro = stage.desktop && stage.opening
+    const baseFov = seatFov(aspect * (intro ? .68 : 1))
+    // Match the HTML crop before dissolving. Keep the projection centred
+    // on the image, including on short and ultrawide desktop windows.
+    const align = ease(approach / .64)
+    const frameFov = 360 / Math.PI * Math.atan(SCREEN_W / (2 * 11.7 * aspect * stage.frameWidth))
+    camera.fov = mix(mix(baseFov, lens?.fov ?? baseFov, seating), frameFov, align)
+    const shiftX = intro ? -.165 : 0
+    const shiftY = (lens?.shiftY ?? 0) * seating + .09 * turn
+    camera.setViewOffset(size.width, size.height,
+      mix(shiftX, .5 - stage.frameCentre, align) * size.width,
+      mix(shiftY, .5 - stage.frameY, align) * size.height, size.width, size.height)
     if (L.overview > 0) {
-      const turn = smooth(L.overview)
-      const mix = THREE.MathUtils.lerp
-      camera.position.set(mix(L.position.x, 0, turn),
-        mix(L.position.y, 10, turn) + 3 * Math.sin(Math.PI * turn), mix(L.position.z, 0.25, turn))
+      camera.position.set(mix(camera.position.x, 0, turn),
+        mix(camera.position.y, 10, turn) + 3 * Math.sin(Math.PI * turn), mix(camera.position.z, 0.25, turn))
       camera.rotation.reorder('YXZ')
       camera.rotation.set(mix(camera.rotation.x, -0.47, turn), mix(camera.rotation.y, -Math.PI, turn), 0, 'YXZ')
     }

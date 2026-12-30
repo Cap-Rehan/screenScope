@@ -60,12 +60,9 @@ export default function Seats({ replay }: { replay: number }) {
         <div id="seat-stage" role="img" aria-label={overview ? 'View of auditorium from screen' : `View from ${id}, ${angle} degrees wide`}>
           {!webgl && <SeatDiagram d={distance / SCREEN_W} offset={x / SCREEN_W} angle={angle} />}
         </div>
-        {webgl && <button type="button" className="chip room-toggle" aria-pressed={overview}
-          onClick={() => showRoom(!overview)}>{overview ? `Return to ${id}` : 'See auditorium'}</button>}
       </div>
-      <div className="console">
-        <p className="kicker">02 / Priya IMAX · Delhi</p>
-        <h2 id="seat-title" className="display">Pick your seat.</h2>
+      <div className="seat-dock">
+        <h2 id="seat-title" className="sr-only">Choose a seat at Priya IMAX, Delhi</h2>
         <div className="presets" role="group" aria-label="Compare seats">
           {([[0, centreSeat(0)], [5, 11], [7, centreSeat(7)], [8, 16], [13, 8]] as const).map(([r, n]) => (
             <button key={r} className="chip" type="button" aria-pressed={row === r && seat === n}
@@ -87,10 +84,13 @@ export default function Seats({ replay }: { replay: number }) {
             </select>
           </label>
         </div>
-        <input id="seat" type="range" min={0} max={ROWS - 1} value={row} aria-label="Move from front to back"
-          aria-valuetext={`Row ${labels[row]}`} onChange={e => choose(+e.target.value)} />
-        <div className="row-ends small"><span>Front</span><span>Back</span></div>
-        <p className="small" aria-live="polite">{id} · Estimated {distance.toFixed(1)} m back · {angle}° wide</p>
+        <div className="seat-range">
+          <input id="seat" type="range" min={0} max={ROWS - 1} value={row} aria-label="Move from front to back"
+            aria-valuetext={`Row ${labels[row]}`} onChange={e => choose(+e.target.value)} />
+        </div>
+        <span className="sr-only" aria-live="polite">{id} · Estimated {distance.toFixed(1)} m back · {angle}° wide</span>
+        {webgl && <button type="button" className="chip room-toggle" aria-pressed={overview}
+          onClick={() => showRoom(!overview)}>{overview ? `Return to ${id}` : 'Auditorium'}</button>}
         <a className="next" href="#screens">Find a screen ↓</a>
       </div>
     </section>
