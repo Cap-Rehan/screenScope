@@ -38,14 +38,37 @@ test('no false IMAX match or made-up dimensions in Tricity', () => {
 })
 
 test('filters partition every listed screen without leaking planned or specialty rooms', () => {
-  expect(screens).toHaveLength(29)
+  expect(screens).toHaveLength(94)
   expect(new Set(screens.map(s => s.id)).size).toBe(screens.length)
+  expect(new Set(places).size).toBe(places.length)
   for (const place of places) for (const frame of Object.keys(frames) as Frame[]) {
     const { matches, alternatives } = shortlist(place, frame)
     const result = [...matches, ...alternatives]
     expect(result.every(s => (s.city === place || s.region === place) && s.large !== (frame === 'effects'))).toBe(true)
     expect(result.map(s => s.id).sort()).toEqual(shortlist(place, frame === 'effects' ? frame : 'all').matches.map(s => s.id).sort())
   }
+})
+
+test('expanded Indian metros rank accurately without claiming unverified 1.43 or active IMAX', () => {
+  const mmrImax = shortlist('Mumbai MMR', 'imax').matches
+  expect(mmrImax).toHaveLength(9)
+  expect(mmrImax.slice(0, 5).every(s => /laser/i.test(s.display))).toBe(true)
+  expect(mmrImax.slice(5).every(s => /xenon/i.test(s.display))).toBe(true)
+
+  const blrImax = shortlist('Bengaluru', 'imax').matches
+  expect(blrImax).toHaveLength(6)
+  expect(blrImax[0].venue).toBe('PVR Nexus Koramangala')
+  expect(shortlist('Bengaluru', 'scope').matches[0].format).toBe('Dolby Cinema')
+
+  const hydImax = shortlist('Hyderabad', 'imax')
+  expect(hydImax.matches).toEqual([])
+  expect(hydImax.alternatives.some(s => s.format === 'PCX' && s.width === 98.6)).toBe(true)
+  expect(shortlist('Hyderabad', 'flat').matches[0].venue).toBe('Allu Cinemas')
+  expect(shortlist('Hyderabad', 'scope').matches[0].venue).toBe('AAA Cinemas')
+
+  const cheImax = shortlist('Chennai', 'imax').matches
+  expect(cheImax).toHaveLength(2)
+  expect(cheImax[0].venue).toContain('Palazzo')
 })
 
 test('curated film catalogue has valid sources and distinct framing groups', () => {
@@ -67,10 +90,13 @@ test('evidence tags surface operator, disputed, venue claim, and unverified stat
   const cp67 = screens.find(s => s.venue.includes('CP67'))!
   const gaur = screens.find(s => s.venue.includes('Gaur City'))!
   const airia = screens.find(s => s.venue.includes('Airia'))!
+  const wadala = screens.find(s => s.venue.includes('Wadala'))!
 
   expect(sizeEvidenceTag(priya)).toEqual({ label: 'Operator', tone: 'operator' })
+  expect(sizeEvidenceTag(wadala)).toEqual({ label: 'Disputed', tone: 'caution' })
   expect(sizeEvidenceTag(cp67)).toEqual({ label: 'Unverified', tone: 'missing' })
   expect(techEvidenceTag(nsp)).toEqual({ label: 'Audio disputed', tone: 'caution' })
+  expect(techEvidenceTag(wadala).label).not.toBe('Audio disputed')
   expect(techEvidenceTag(cp67)).toEqual({ label: 'Venue claim', tone: 'caution' })
   expect(techEvidenceTag(airia)).toEqual({ label: 'Visitor report', tone: 'caution' })
   expect(techEvidenceTag(gaur)).toEqual({ label: 'Unverified', tone: 'missing' })
@@ -117,7 +143,13 @@ test('nearestPlace matches regional cities and rejects distant locations', () =>
   expect(nearestPlace(28.54, 77.38).place).toBe('Noida')
   expect(nearestPlace(30.71, 76.72).place).toBe('Mohali')
   expect(nearestPlace(30.74, 76.78).place).toBe('Chandigarh')
-  expect(nearestPlace(19.076, 72.877)).toMatchObject({ place: null, nearest: 'Gurugram' })
+  expect(nearestPlace(19.076, 72.877).place).toBe('Mumbai')
+  expect(nearestPlace(19.22, 72.97).place).toBe('Thane')
+  expect(nearestPlace(19.03, 73.03).place).toBe('Navi Mumbai')
+  expect(nearestPlace(12.97, 77.59).place).toBe('Bengaluru')
+  expect(nearestPlace(17.39, 78.49).place).toBe('Hyderabad')
+  expect(nearestPlace(13.08, 80.27).place).toBe('Chennai')
+  expect(nearestPlace(22.5726, 88.3639)).toMatchObject({ place: null, nearest: 'Hyderabad' })
 })
 
 test('URL finder state roundtrips valid selections and ignores malformed params', () => {

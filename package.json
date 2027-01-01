@@ -1,7 +1,7 @@
 {
   "name": "screenscope",
   "version": "1.0.0",
-  "description": "Compare IMAX frames, try seats at Priya and find cinemas in Delhi NCR or Chandigarh Tricity.",
+  "description": "Compare IMAX frames, try seats at Priya and find cinemas across Delhi NCR, Chandigarh Tricity, Mumbai MMR, Bengaluru, Hyderabad and Chennai.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
