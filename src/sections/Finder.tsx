@@ -8,9 +8,10 @@ import {
   formatSize,
   frames,
   groupMaxWidth,
+  isAudioDisputed,
   nearestPlace,
-  places,
   readFinderState,
+  regions,
   screens,
   seatGuide,
   shortlist,
@@ -96,7 +97,7 @@ function Specs({
   onPreviewSeat: (row: string, seat: number) => void
   showSeats?: boolean
 }) {
-  const tech = [s.display, s.evidence.toLowerCase().includes('disputed') ? 'Audio disputed' : s.audio].filter(Boolean).join(' · ')
+  const tech = [s.display, isAudioDisputed(s) ? 'Audio disputed' : s.audio].filter(Boolean).join(' · ')
   const sizeTag = sizeEvidenceTag(s)
   const techTag = techEvidenceTag(s)
   const guide = showSeats ? seatGuide(s) : null
@@ -268,7 +269,7 @@ export default function Finder({
           setPlace(result.place)
           setLocStatus(`Set to ${result.place} (≈ ${result.distanceKm} km from city centre).`)
         } else {
-          setLocStatus(`Outside Delhi NCR & Tricity. Nearest covered city: ${result.nearest} (≈ ${result.distanceKm} km).`)
+          setLocStatus(`Outside covered Indian metros. Nearest covered city: ${result.nearest} (≈ ${result.distanceKm} km).`)
         }
       },
       err => {
@@ -310,7 +311,19 @@ export default function Finder({
         <div className="finder-inputs">
           <label>Location
             <select value={place} onChange={e => { setPlace(e.target.value); setLocStatus('') }}>
-              {places.map(p => <option key={p}>{p}</option>)}
+              {regions.filter(region => screens.some(s => s.region === region && s.city !== region)).map(region => (
+                <optgroup label={region} key={region}>
+                  <option value={region}>{region}</option>
+                  {[...new Set(screens.filter(s => s.region === region && s.city !== region).map(s => s.city))].sort().map(city => (
+                    <option value={city} key={city}>{city}</option>
+                  ))}
+                </optgroup>
+              ))}
+              <optgroup label="Single-city metros">
+                {regions.filter(region => !screens.some(s => s.region === region && s.city !== region)).map(region => (
+                  <option value={region} key={region}>{region}</option>
+                ))}
+              </optgroup>
             </select>
           </label>
           <label>Film or format
@@ -429,7 +442,7 @@ export default function Finder({
             <summary>How we choose</summary>
             {film && <p><a href={film.url} target="_blank" rel="noreferrer">{film.title} ↗</a> · {frames[frame]} ({film.nativeRatio} native)</p>}
             <p>We match the selected area and frame first. For IMAX we prefer laser. Within each group we compare reported widths only if all are known. Otherwise we list cinemas alphabetically by city and name.</p>
-            <p>Screen sizes are rounded. Sound and seat comfort don’t affect the order. Disputed and unverified fields remain unpenalized and labelled. Special formats include motion, side lighting, panoramic projection and LED. Location matching runs locally in your browser. Inventory updated 1 January 2027.</p>
+            <p>Screen sizes are rounded. Sound and seat comfort don’t affect the order. Disputed and unverified fields remain unpenalized and labelled. Special formats include motion, side lighting, panoramic projection and LED. Location matching runs locally in your browser. Covers Delhi NCR, Chandigarh Tricity, Mumbai MMR, Bengaluru, Hyderabad and Chennai. Inventory updated 1 January 2027.</p>
           </details>
           <button type="button" onClick={onReplay}>↻ See it again</button>
         </div>

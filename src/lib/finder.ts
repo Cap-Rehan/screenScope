@@ -1,7 +1,22 @@
 import { csvParseRows } from 'd3-dsv'
 import inventory from '../../research_notes/screens.csv?raw'
 
-export const regions = ['Delhi NCR', 'Chandigarh Tricity'] as const
+export const regionMap = {
+  NCR: 'Delhi NCR',
+  Tricity: 'Chandigarh Tricity',
+  MMR: 'Mumbai MMR',
+  Bengaluru: 'Bengaluru',
+  Hyderabad: 'Hyderabad',
+  Chennai: 'Chennai',
+} as const
+export const regions = [
+  regionMap.NCR,
+  regionMap.Tricity,
+  regionMap.MMR,
+  regionMap.Bengaluru,
+  regionMap.Hyderabad,
+  regionMap.Chennai,
+] as const
 export const frames = {
   imax: 'IMAX expanded · 1.90',
   scope: 'Widescreen · 2.39',
@@ -125,7 +140,7 @@ export const screens = records.flatMap(row => {
   const city = field('city')
   return [{
     id: [city, venue, format].join('/'), city, venue, format,
-    region: field('region') === 'NCR' ? regions[0] : regions[1],
+    region: regionMap[field('region') as keyof typeof regionMap] ?? field('region'),
     area: field('locality'), large: field('category') === 'large',
     shape: field('screen_shape'), shapeEvidence: field('shape_evidence'),
     maxExpandedRatio: field('max_expanded_ratio'),
@@ -142,9 +157,10 @@ export const screens = records.flatMap(row => {
   }]
 })
 export type Screen = typeof screens[number]
-export const places = regions.flatMap(region => [
-  region, ...new Set(screens.filter(s => s.region === region).map(s => s.city).sort()),
-])
+export const places = regions.flatMap(region => {
+  const cities = [...new Set(screens.filter(s => s.region === region).map(s => s.city).sort())]
+  return [region, ...cities.filter(city => city !== region)]
+})
 
 const screenById = new Map(screens.map(s => [s.id, s]))
 
@@ -154,19 +170,28 @@ export interface EvidenceTag {
 }
 
 export function sizeEvidenceTag(s: Screen): EvidenceTag {
+  if (s.sizeEvidence === 'disputed') return { label: 'Disputed', tone: 'caution' }
   if (!s.width) return { label: 'Unverified', tone: 'missing' }
   if (s.measured) return { label: 'Operator', tone: 'operator' }
   return { label: 'Reported', tone: 'reported' }
 }
 
+export function isAudioDisputed(s: Screen) {
+  const clauses = s.evidence.toLowerCase().split(';')
+  return clauses.some(c =>
+    (c.includes('audio') && c.includes('disputed')) ||
+    c.includes('audio label differs'),
+  )
+}
+
 export function techEvidenceTag(s: Screen): EvidenceTag {
   const e = s.evidence.toLowerCase()
-  if (e.includes('disputed')) return { label: 'Audio disputed', tone: 'caution' }
+  if (isAudioDisputed(s)) return { label: 'Audio disputed', tone: 'caution' }
   if (e.includes('venue level')) return { label: 'Venue claim', tone: 'caution' }
   if (e.includes('audience')) return { label: 'Visitor report', tone: 'caution' }
-  if (e.includes('operator')) return { label: 'Operator', tone: 'operator' }
+  if (e.includes('operator') || e.includes('nse venue filing')) return { label: 'Operator', tone: 'operator' }
   if (e.includes('launch review') || e.includes('venue review')) return { label: 'Review', tone: 'reported' }
-  if (e.includes('mall announcement') || e.includes('launch coverage')) return { label: 'Announcement', tone: 'reported' }
+  if (e.includes('mall announcement') || e.includes('launch coverage') || e.includes('upgrade press')) return { label: 'Announcement', tone: 'reported' }
   if (s.display || s.audio) return { label: 'Reported', tone: 'reported' }
   return { label: 'Unverified', tone: 'missing' }
 }
@@ -231,6 +256,12 @@ export const cityCoords: Record<string, { lat: number; lon: number }> = {
   Faridabad: { lat: 28.4089, lon: 77.3178 },
   Chandigarh: { lat: 30.7333, lon: 76.7794 },
   Mohali: { lat: 30.7046, lon: 76.7179 },
+  Mumbai: { lat: 19.0760, lon: 72.8777 },
+  Thane: { lat: 19.2183, lon: 72.9781 },
+  'Navi Mumbai': { lat: 19.0330, lon: 73.0297 },
+  Bengaluru: { lat: 12.9716, lon: 77.5946 },
+  Hyderabad: { lat: 17.3850, lon: 78.4867 },
+  Chennai: { lat: 13.0827, lon: 80.2707 },
 }
 
 export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number) {

@@ -96,3 +96,35 @@ The CSV separates **screen_shape** (reported format class) from **max_expanded_r
 - **PVR AIPL Joy Central (Gurugram, P[XL]):** Standard and Luxe screens are operating after the late December 2026 opening, while visitor feedback citing management indicates the P[XL] auditorium follows a staggered launch roughly a month later. Keep status as `check` until a tagged P[XL] screening appears.
 - **VR Punjab (Mohali):** Remains closed indefinitely following the April 2026 structural audit shutdown and court disputes, with a fire also reported at the vacant mall in November 2026. Keep excluded from recommendations.
 - **PVR Cinemagic Unity One Elegante (NSP, P[XL]):** PVR INOX’s P[XL] product page describes 4K RGB laser and Dolby Atmos for P[XL], whereas the November 2025 BSE launch filing lists Dolby 7.1 throughout. Keep `reported_audio` blank (`audio disputed`) until an authoritative room-level spec reconciles them, and hold back a single Reddit estimate of 68–69 ft width until corroborated.
+
+## Four-metro expansion · 1 January 2027
+
+Added **Mumbai MMR**, **Bengaluru**, **Hyderabad**, and **Chennai**, bringing [screens.csv](screens.csv) to **108 total entries** (**94 `listed`**, 8 `check`, 2 `pending`, 4 `planned`). All **25 active commercial IMAX auditoriums** across the six covered metros cap at **1.90:1**; no commercial `1.43:1` IMAX screen operates in India as of 1 January 2027.
+
+| Region | Listed | Active IMAX | Notable large formats | Specialty formats (`listed`) |
+|---|---:|---:|---|---|
+| Delhi NCR | 26 | 8 | 4 P[XL], BIGPIX, Macro XE, Miraj Maximum | 7 4DX, 2 ICE, 1 ScreenX, 1 Onyx |
+| Chandigarh Tricity | 3 | 0 | 1 P[XL] | 2 4DX |
+| Mumbai MMR | 19 | 9 | 2 P[XL] | 5 4DX, 1 MX4D, 1 ScreenX, 1 Onyx |
+| Bengaluru | 25 | 6 | 1 Dolby Cinema, 3 P[XL], 1 BIGPIX, 1 Macro XE | 9 4DX, 1 ScreenX, 1 ICE, 2 Onyx |
+| Hyderabad | 14 | 0 | PCX, PCX HDR by Barco, 2 Dolby Cinema, 2 P[XL], EPIQ, Macro XE, HDR by Barco, Barco 4K Laser | 3 4DX, 1 Onyx |
+| Chennai | 7 | 2 | 2 P[XL], 1 BIGPIX, 1 EPIQ, 1 Large screen (Rohini) | — |
+
+### Mumbai MMR (19 `listed`)
+- **9 active digital 1.90:1 IMAX** (5 Laser, 4 Dual xenon reported): Miraj Wadala (Laser XT; reopened Nov 2024 replacing former Dome, dimensions disputed across 70×40, 72×37.9 and 72×41 ft so held blank), INOX Sky City Mall Borivali (69 ft wide, opened Aug 2025), PVR ICON Phoenix Palladium (63 ft wide, CoLa/12-ch reported), Maison INOX Jio World Plaza BKC (laser confirmed; XT vs CoLa and audio disputed), EROS INOX Churchgate (56×28 ft reported, opened Feb 2024), INOX Inorbit Malad (57.2 ft), INOX R-City Ghatkopar, Cinépolis Lake Shore Thane (formerly Viviana Mall, rebranded Sep 2025), and Cinépolis Nexus Seawoods.
+- **2 P[XL]** (Kurla Marketcity, Oberoi Mall Goregaon) and **zero Dolby Cinema** in MMR. Specialty cluster at INOX Megaplex Inorbit Malad houses MMR’s sole **MX4D**, **ScreenX**, and **Samsung Onyx LED** (*Onyx Diner*, audio label differs between JBL and Dolby 7.1).
+
+### Bengaluru (25 `listed`, 2 `check`)
+- **6 active digital 1.90:1 IMAX**: **PVR Nexus Koramangala** (single-projector Laser XT, upgraded Dec 2025, 60×32.1 ft reported) leads 5 Dual xenon rooms (PVR VR Bengaluru 62×32.6 ft, Vega City 62×32 ft, Shantiniketan 56×30 ft, RMZ Galleria 55×29 ft, Mantri Square 53×28 ft).
+- **AMB Cinemas Kapali** opened 16 Jan 2026 as South India’s first **Dolby Cinema** (65.0×27.2 ft Scope curved, Dual 4K RGB laser Dolby Vision). **Swagath Onyx Theatre** runs a 14 m (45.9×24.3 ft reported) Samsung Onyx LED with JBL Sculpted Surround; **INOX M5 ECity Mall** (opened Oct 2025) adds BIGPIX + dine-in Onyx LED.
+- **Excluded / `check`:** PVR Phoenix Marketcity dropped IMAX (appears converted; `P[XL]` held as `check`), Royal Meenakshi and Orion have no IMAX, and the “Cinépolis Acropolis IMAX GT 1.43” rumor was debunked. INOX Megaplex Mall of Asia `MX4D` is `check`.
+
+### Hyderabad (14 `listed`, 2 `pending`, 1 `planned`)
+- **0 active commercial IMAX** as of 1 Jan 2027. **AMB Victory Cinemas** (former Sudarshan 70MM, RTC X Roads) is `pending` for IMAX with Laser + 4DX under the June 2026 Asian Cinemas × IMAX deal (missed Dec 18, 2026 target); **AMB Cinemas Hakimpet** is `planned` for a second IMAX with Laser.
+- **Prasads Multiplex**: Screen 6 **PCX** (98.6×64 ft effective projected size, dual 4K RGB laser, 64-ch Atmos reported; retired IMAX 70mm in 2014/15 — **not** IMAX and no `1.90:1` IMAX print guarantee). Screen 4 **PCX HDR by Barco** opened March 2026 (Flat; width disputed between 59.2 and 59.8 ft so held blank).
+- **2 active Dolby Cinema** venues: **Allu Cinemas Kokapet** (75×40.5 ft Flat, public launch 18 Mar 2026) and **Mythri Ranga Cinemas Jeedimetla** (opened 27 Dec 2026, world’s first standalone single-screen Dolby Cinema, 65×31 ft). Plus **AMB Gachibowli** (`HDR by Barco`), **AAA Cinemas** (Screen 1 `Barco 4K Laser` 67×28 ft Scope + Screen 2 `Onyx` / EPIQ Luxon LED, width disputed), **ART Cinemas** (`EPIQ` 57×30.1 ft), **Cinépolis TNR North City** (`Macro XE`), 2 `P[XL]`, and 3 `4DX`.
+
+### Chennai (7 `listed`, 3 `check`, 1 `planned`)
+- **2 active digital 1.90:1 IMAX**: **PVR Palazzo, Nexus Vijaya Mall** (single-projector Laser XT upgraded late 2025; 70 ft wide, height disputed between 36.8 and ~39 ft) and **INOX Luxe, Phoenix MarketCity** (Dual xenon reported; 63 ft wide, height disputed between 33.1 and ~35 ft). **PVR INOX Basera (Sholinganallur ECR)** is `planned` for early/mid-2027.
+- **Notable PLFs:** **INOX The Marina Mall OMR** (`BIGPIX`, 82×34 ft Scope), **Rohini Silver Screens** (`Large screen`, 82 ft wide, height unpublished), **Rakki Cinemas OMR** (`EPIQ`, 57×30 ft operator-confirmed), **PVR VR Chennai** (`P[XL]`, 60×32 ft; TheatresDB conflicts with its own `Scope` tag so `shape_evidence` is `disputed`), and **PVR XB Mall Velachery** (`P[XL]`, opened 19 Dec 2026).
+- **Excluded / `check`:** Disney *Infinity Vision* tags (AGS Villivakkam & Navalur) are excluded as film-specific certifications rather than permanent formats. **PVR Sathyam Audi 1** dimensions are disputed (`check`). Disputed 4DX claims (Ampa Skywalk, AGS Maduravoyal) remain `check`; the venue-less BookMyShow MX4D explore page is excluded from `screens.csv`. No confirmed 4DX, MX4D, ScreenX, ICE, Onyx, or Dolby Cinema operates in Chennai (Tamil Nadu’s first Dolby Cinema opened in Trichy).

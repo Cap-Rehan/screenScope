@@ -1,5 +1,6 @@
 import {
   formatSize,
+  isAudioDisputed,
   regions,
   screenGeometryBox,
   screens,
@@ -162,7 +163,7 @@ export default function ComparePanel({
     return parts.length ? parts.join(' · ') : 'Unverified'
   }
   const formatAudio = (s: Screen) => {
-    if (s.evidence.toLowerCase().includes('disputed')) return 'Disputed — check notes'
+    if (isAudioDisputed(s)) return 'Disputed — check notes'
     return s.audio || 'Unverified'
   }
   const renderSeats = (guide: ReturnType<typeof seatGuide>) => {
