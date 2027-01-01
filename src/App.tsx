@@ -3,6 +3,7 @@ import { EnvContext } from './components/ui'
 import { hasWebGL, useMasterImage, useReducedMotion } from './lib/hooks'
 import { createPortal } from 'react-dom'
 import { stage, defaultSeat } from './scene/state'
+import { labels } from './scene/rows'
 import { ease, progress, useDesktopMotion } from './lib/desktop'
 import Hook from './sections/Hook'
 import Frame from './sections/Frame'
@@ -133,6 +134,16 @@ export default function App() {
   const onError = useCallback(() => setWebgl(false), [])
   const desktop = useDesktopMotion() && webgl
   const [replay, setReplay] = useState(0)
+  const [seatSync, setSeatSync] = useState(0)
+  const previewSeat = useCallback((rowLabel: string, seatNumber: number) => {
+    const rowIndex = labels.indexOf(rowLabel)
+    if (rowIndex < 0) return
+    stage.overview = false
+    stage.row = rowIndex
+    stage.seat = seatNumber
+    setSeatSync(n => n + 1)
+    document.getElementById('priya')?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' })
+  }, [reduced])
   useEffect(() => { stage.reduced = reduced }, [reduced])
   useEffect(() => {
     let cancelled = false
@@ -167,8 +178,8 @@ export default function App() {
       <main data-webgl={webgl} data-cinema={desktop}>
         <Hook key={desktop ? replay : 0} />
         <Frame desktop={desktop} replay={replay} />
-        <Seats replay={replay} />
-        <Finder onReplay={restart} />
+        <Seats sync={replay + seatSync} />
+        <Finder onReplay={restart} onPreviewSeat={previewSeat} />
         <footer>
           <details>
             <summary>Sources &amp; model notes</summary>

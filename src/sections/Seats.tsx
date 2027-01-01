@@ -27,7 +27,7 @@ function SeatDiagram({ d, offset, angle }: { d: number; offset: number; angle: n
   )
 }
 
-export default function Seats({ replay }: { replay: number }) {
+export default function Seats({ sync }: { sync: number }) {
   const { webgl } = useEnv()
   const [row, setRow] = useState(stage.row)
   const [overview, setOverview] = useState(stage.overview)
@@ -40,7 +40,7 @@ export default function Seats({ replay }: { replay: number }) {
     setRow(stage.row)
     setSeat(stage.seat)
     setOverview(stage.overview)
-  }, [replay])
+  }, [sync])
   const [x, , distance] = seatEye(row, seat)
   const edgeDistance = distance - EDGE_ADVANCE
   const angle = Math.round((Math.atan((SCREEN_W / 2 - x) / edgeDistance) +
